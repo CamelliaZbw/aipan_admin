@@ -18,8 +18,8 @@ public class MinioConfig {
     @Value("access-key")
     private String accessKey;
 
-    @Value("access-sercet")
-    private String accessSercet;
+    @Value("access-secret")
+    private String accessSecret;
 
     @Value("bucket-name")
     private String bucketName;
@@ -29,10 +29,10 @@ public class MinioConfig {
      */
     private Long PRE_SING_URL_EXPIRE_TIME = 1000 * 60 * 10L;
 
-    @Bean
-    public MinioClient getMinioClient(){
-        return MinioClient.builder().endpoint(endpoint).credentials(accessKey,accessSercet).build();
-    }
+//    @Bean
+//    public MinioClient getMinioClient(){
+//        return MinioClient.builder().endpoint(endpoint).credentials(accessKey,accessSecret).build();
+//    }
 
 
 }

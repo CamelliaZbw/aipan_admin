@@ -20,8 +20,8 @@ public class testController {
     @Autowired
     private MinioConfig minioConfig;
 
-    @Autowired
-    private MinioClient minioClient;
+//    @Autowired
+//    private MinioClient minioClient;
 
     @PostMapping("/upload")
     public JsonData upload(@RequestParam("file") MultipartFile file){
@@ -29,10 +29,10 @@ public class testController {
         //读取文件流 上传到minio中
         try{
             InputStream inputStream = file.getInputStream();
-            minioClient.putObject(PutObjectArgs.builder().bucket(minioConfig.getBucketName())
-                    .object(filename)
-                    .stream(inputStream, inputStream.available(), -1)
-                    .build());
+//            minioClient.putObject(PutObjectArgs.builder().bucket(minioConfig.getBucketName())
+//                    .object(filename)
+//                    .stream(inputStream, inputStream.available(), -1)
+//                    .build());
         } catch (Exception e) {
             e.printStackTrace();
         }
