@@ -24,6 +24,8 @@
 		<mysql.version>8.0.27</mysql.version>
 		<lombok.version>1.18.30</lombok.version>
 		<JWT.version>0.12.3</JWT.version>
+		<knife4j.version>4.4.0</knife4j.version>
+		<minio.version>8.3.7</minio.version>
 	</properties>
 	<dependencies>
 		<!-- Spring Boot Web依赖 -->
@@ -111,9 +113,14 @@
 		<dependency>
 			<groupId>com.github.xiaoymin</groupId>
 			<artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
-			<version>4.4.0</version>
+			<version>${knife4j.version}</version>
 		</dependency>
 
+		<dependency>
+			<groupId>io.minio</groupId>
+			<artifactId>minio</artifactId>
+			<version>${minio.version}</version>
+		</dependency>
 	</dependencies>
 
 	<build>
