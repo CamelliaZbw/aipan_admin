@@ -1,7 +1,5 @@
 package net.xdclass.controller;
 
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
 import net.xdclass.config.MinioConfig;
 import net.xdclass.util.CommonUtil;
 import net.xdclass.util.JsonData;
