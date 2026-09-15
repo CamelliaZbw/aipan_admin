@@ -4,15 +4,14 @@ import cn.hutool.core.date.DateUtil;
 import com.amazonaws.HttpMethod;
 import com.amazonaws.services.s3.AmazonS3Client;
 import com.amazonaws.services.s3.model.*;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.net.URL;
 import java.util.Date;
 import java.util.List;
@@ -21,7 +20,7 @@ import java.util.Optional;
 @SpringBootTest
 @Slf4j
 class AmazonS3Tests {
-	@Autowired
+	@Resource
 	private AmazonS3Client amazonS3Client;
 
 	//=====================bucket======================
