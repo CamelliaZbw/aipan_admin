@@ -2,7 +2,9 @@ package net.xdclass.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.extern.slf4j.Slf4j;
+import net.xdclass.component.StoreEngine;
 import net.xdclass.config.AccountConfig;
+import net.xdclass.config.MinioConfig;
 import net.xdclass.controller.req.AccountRegisterReq;
 import net.xdclass.enums.AccountRoleEnum;
 import net.xdclass.enums.BizCodeEnum;
@@ -10,10 +12,12 @@ import net.xdclass.exception.BizException;
 import net.xdclass.mapper.AccountMapper;
 import net.xdclass.model.AccountDO;
 import net.xdclass.service.AccountService;
+import net.xdclass.util.CommonUtil;
 import net.xdclass.util.SpringBeanUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -22,6 +26,12 @@ import java.util.List;
 public class AccountServiceImpl implements AccountService {
     @Autowired
     private AccountMapper accountMapper;
+
+    @Autowired
+    private MinioConfig minioConfig;
+
+    @Autowired
+    private StoreEngine storeEngine;
 
     /**
      * 判断手机号是否重复
@@ -45,5 +55,12 @@ public class AccountServiceImpl implements AccountService {
 
         accountMapper.insert(accountDO);
         //TODO
+    }
+
+    @Override
+    public String uploadAvatar(MultipartFile file) {
+        String keyPath = CommonUtil.getFilePath(file.getOriginalFilename());
+        storeEngine.upload(minioConfig.getAvatarBucketName(), keyPath, file);
+        return minioConfig.getEndpoint()+"/"+minioConfig.getAvatarBucketName()+"/"+keyPath;
     }
 }

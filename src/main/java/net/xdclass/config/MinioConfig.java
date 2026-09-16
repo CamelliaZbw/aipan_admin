@@ -22,6 +22,8 @@ public class MinioConfig {
     @Value("bucket-name")
     private String bucketName;
 
+    @Value("avatar-bucket-name")
+    private String avatarBucketName;
     /**
      * 设置过期时间 为10分钟
      */
