@@ -35,6 +35,6 @@ public class testController {
             e.printStackTrace();
         }
         String url = minioConfig.getEndpoint() + "/" + minioConfig.getBucketName() + "/" + filename;
-        return JsonData.buildSuccess(url);
+        return JsonData.buildSuccess("success");
     }
 }
