@@ -5,17 +5,24 @@ import lombok.extern.slf4j.Slf4j;
 import net.xdclass.component.StoreEngine;
 import net.xdclass.config.AccountConfig;
 import net.xdclass.config.MinioConfig;
+import net.xdclass.controller.req.AccountLoginReq;
 import net.xdclass.controller.req.AccountRegisterReq;
+import net.xdclass.controller.req.FolderCreateReq;
+import net.xdclass.dto.AccountDTO;
 import net.xdclass.enums.AccountRoleEnum;
 import net.xdclass.enums.BizCodeEnum;
 import net.xdclass.exception.BizException;
 import net.xdclass.mapper.AccountMapper;
+import net.xdclass.mapper.StorageMapper;
 import net.xdclass.model.AccountDO;
+import net.xdclass.model.StorageDO;
+import net.xdclass.service.AccountFileService;
 import net.xdclass.service.AccountService;
 import net.xdclass.util.CommonUtil;
 import net.xdclass.util.SpringBeanUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -26,6 +33,12 @@ import java.util.List;
 public class AccountServiceImpl implements AccountService {
     @Autowired
     private AccountMapper accountMapper;
+
+    @Autowired
+    private StorageMapper storageMapper;
+
+    @Autowired
+    private AccountFileService accountFileService;
 
     @Autowired
     private MinioConfig minioConfig;
@@ -41,6 +54,7 @@ public class AccountServiceImpl implements AccountService {
      * @param req
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void register(AccountRegisterReq req) {
         List<AccountDO> phone = accountMapper.selectList(new QueryWrapper<AccountDO>().eq("phone", req.getPhone()));
         if(!phone.isEmpty()){
@@ -48,19 +62,60 @@ public class AccountServiceImpl implements AccountService {
         }
 
         AccountDO accountDO = SpringBeanUtil.copyProperties(req, AccountDO.class);
-
         String pwd = DigestUtils.md5DigestAsHex((AccountConfig.ACCOUNT_SALT + req.getPassword()).getBytes());
         accountDO.setPassword(pwd);
         accountDO.setRole(AccountRoleEnum.COMMON.name());
 
         accountMapper.insert(accountDO);
-        //TODO
+
+        //用户初始化空间设置
+        StorageDO storageDO = new StorageDO();
+        storageDO.setAccountId(accountDO.getId());
+        storageDO.setUsedSize(0L);
+        storageDO.setTotalSize(AccountConfig.DEFAULT_STORAGE_SIZE);
+        storageMapper.insert(storageDO);
+
+        //根目录设置
+        FolderCreateReq folderCreateReq = FolderCreateReq.builder()
+                .accountId(accountDO.getId())
+                .parentId(AccountConfig.ROOT_PARENT_ID)
+                .folderName(AccountConfig.ROOT_FOLDER_NAME)
+                .build();
+
+        accountFileService.createFolder(folderCreateReq);
     }
 
+    /**
+     * 头像上传
+     * @param file
+     * @return
+     */
     @Override
     public String uploadAvatar(MultipartFile file) {
         String keyPath = CommonUtil.getFilePath(file.getOriginalFilename());
         storeEngine.upload(minioConfig.getAvatarBucketName(), keyPath, file);
         return minioConfig.getEndpoint()+"/"+minioConfig.getAvatarBucketName()+"/"+keyPath;
+    }
+
+    /**
+     * 登录
+     * @param req
+     * @return
+     */
+    @Override
+    public AccountDTO login(AccountLoginReq req) {
+        //密码处理
+        String pwd = DigestUtils.md5DigestAsHex((AccountConfig.ACCOUNT_SALT + req.getPassword()).getBytes());
+        //创建queryWrapper用来查询对应的用户
+        QueryWrapper<AccountDO> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("phone", req.getPhone());
+        queryWrapper.eq("password", pwd);
+
+        AccountDO accountDO = accountMapper.selectOne(queryWrapper);
+
+        if(accountDO == null){
+            throw new BizException(BizCodeEnum.ACCOUNT_PWD_ERROR);
+        }
+        return SpringBeanUtil.copyProperties(accountDO, AccountDTO.class);
     }
 }
