@@ -86,17 +86,14 @@ public class JwtUtil {
             return payload;
         } catch (IllegalArgumentException e) {
             log.error("JWT 校验失败: {}", e.getMessage(), e);
-            throw e;
         } catch (io.jsonwebtoken.security.SignatureException e) {
             log.error("JWT 签名验证失败: {}", e.getMessage(), e);
-            throw new RuntimeException("JWT 签名验证失败", e);
         } catch (io.jsonwebtoken.ExpiredJwtException e) {
             log.error("JWT 已过期: {}", e.getMessage(), e);
-            throw new RuntimeException("JWT 已过期", e);
         } catch (Exception e) {
             log.error("JWT 解密失败: {}", e.getMessage(), e);
-            throw new RuntimeException("JWT 解密失败", e);
         }
+        return null;
     }
 
     /**

@@ -39,4 +39,9 @@ public class AccountController {
         String token = JwtUtil.geneLoginJWT(accountDTO);
         return JsonData.buildSuccess(token);
     }
+
+    @PostMapping("test")
+    public JsonData test() {
+        return JsonData.buildSuccess("被拦截");
+    }
 }
