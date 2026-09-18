@@ -21,13 +21,11 @@ import java.util.Date;
  */
 @Getter
 @Setter
-@TableName("storage")
 @Schema(name = "StorageDO", description = "存储信息表")
 public class StorageDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-      @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     @Schema(description = "所属用户")

@@ -39,7 +39,6 @@ public class AccountDTO implements Serializable {
     private String role;
 
     @Schema(description = "逻辑删除（1删除 0未删除）")
-    @TableLogic
     private Boolean del;
 
     @Schema(description = "创建时间")

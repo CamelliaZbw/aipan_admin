@@ -1,26 +1,23 @@
 package net.xdclass.controller.req;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Builder;
 import lombok.Data;
 
 @Data
+@Builder
+@Schema(name = "AccountRegisterReq", description = "用户注册请求")
 public class AccountRegisterReq {
-    /**
-     * 用户名
-     */
+
+    @Schema(description = "用户名", example = "zbw")
     private String username;
 
-    /**
-     * 密码
-     */
+    @Schema(description = "密码", example = "123456")
     private String password;
 
-    /**
-     * 手机号
-     */
+    @Schema(description = "手机号", example = "13800138000")
     private String phone;
 
-    /**
-     * 头像
-     */
+    @Schema(description = "头像URL")
     private String avatarUrl;
 }
