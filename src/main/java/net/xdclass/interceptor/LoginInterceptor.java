@@ -17,7 +17,8 @@ import org.springframework.web.servlet.ModelAndView;
 @Slf4j
 @Component
 public class LoginInterceptor implements HandlerInterceptor {
-    private static ThreadLocal<AccountDTO> threadLocal = new ThreadLocal<>();
+
+    public static ThreadLocal<AccountDTO> threadLocal = new ThreadLocal<>();
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {

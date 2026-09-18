@@ -9,12 +9,15 @@ import net.xdclass.controller.req.AccountLoginReq;
 import net.xdclass.controller.req.AccountRegisterReq;
 import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountDTO;
+import net.xdclass.dto.StorageDTO;
 import net.xdclass.enums.AccountRoleEnum;
 import net.xdclass.enums.BizCodeEnum;
 import net.xdclass.exception.BizException;
+import net.xdclass.mapper.AccountFileMapper;
 import net.xdclass.mapper.AccountMapper;
 import net.xdclass.mapper.StorageMapper;
 import net.xdclass.model.AccountDO;
+import net.xdclass.model.AccountFileDO;
 import net.xdclass.model.StorageDO;
 import net.xdclass.service.AccountFileService;
 import net.xdclass.service.AccountService;
@@ -45,6 +48,8 @@ public class AccountServiceImpl implements AccountService {
 
     @Autowired
     private StoreEngine storeEngine;
+    @Autowired
+    private AccountFileMapper accountFileMapper;
 
     /**
      * 判断手机号是否重复
@@ -117,5 +122,35 @@ public class AccountServiceImpl implements AccountService {
             throw new BizException(BizCodeEnum.ACCOUNT_PWD_ERROR);
         }
         return SpringBeanUtil.copyProperties(accountDO, AccountDTO.class);
+    }
+
+    /**
+     * 获取用户信息
+     * @param id
+     * @return
+     */
+    @Override
+    public AccountDTO queryDetail(Long id) {
+        //通过id得到用户详情
+        AccountDO accountDO = accountMapper.selectById(id);
+        AccountDTO accountDTO = SpringBeanUtil.copyProperties(accountDO, AccountDTO.class);
+
+        //获取对应的存储信息
+        QueryWrapper<StorageDO> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("account_id", id);
+        StorageDO storageDO = storageMapper.selectOne(queryWrapper);
+        StorageDTO storageDTO = SpringBeanUtil.copyProperties(storageDO, StorageDTO.class);
+
+        accountDTO.setStorageDTO(storageDTO);
+
+        //获取根路径id
+        AccountFileDO accountFileDO = accountFileMapper.selectOne(new QueryWrapper<AccountFileDO>()
+                .eq("account_id", id)
+                .eq("parent_id", AccountConfig.ROOT_PARENT_ID)
+        );
+
+        accountDTO.setRootFileId(accountFileDO.getFileId());
+        accountDTO.setRootFileName(accountFileDO.getFileName());
+        return accountDTO;
     }
 }

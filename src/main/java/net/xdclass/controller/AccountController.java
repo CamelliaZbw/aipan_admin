@@ -3,6 +3,7 @@ package net.xdclass.controller;
 import net.xdclass.controller.req.AccountLoginReq;
 import net.xdclass.controller.req.AccountRegisterReq;
 import net.xdclass.dto.AccountDTO;
+import net.xdclass.interceptor.LoginInterceptor;
 import net.xdclass.service.AccountService;
 import net.xdclass.util.JsonData;
 import net.xdclass.util.JwtUtil;
@@ -33,11 +34,22 @@ public class AccountController {
         return JsonData.buildSuccess(url);
     }
 
+    /**
+     *登录
+     * @param req
+     * @return
+     */
     @PostMapping("login")
     public JsonData login(@RequestBody AccountLoginReq req) {
         AccountDTO accountDTO =  accountService.login(req);
         String token = JwtUtil.geneLoginJWT(accountDTO);
         return JsonData.buildSuccess(token);
+    }
+
+    @GetMapping("detail")
+    public JsonData detail() {
+        AccountDTO accountDTO = accountService.queryDetail(LoginInterceptor.threadLocal.get().getId());
+        return JsonData.buildSuccess(accountDTO);
     }
 
     @PostMapping("test")
