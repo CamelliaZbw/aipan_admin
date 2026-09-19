@@ -1,5 +1,6 @@
 package net.xdclass.service;
 
+import net.xdclass.controller.req.FileUpdateReq;
 import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountFileDTO;
 
@@ -20,4 +21,10 @@ public interface AccountFileService {
      * @return
      */
     Long createFolder(FolderCreateReq folderCreateReq);
+
+    /**
+     * 重命名文件夹
+     * @param req
+     */
+    void rename(FileUpdateReq req);
 }
