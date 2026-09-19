@@ -92,7 +92,7 @@ public class AccountFileServiceImpl implements AccountFileService {
         );
         //有重复文件
         if(count>0){
-            if(Objects.equals(accountFileDO.getIsDir(),FolderFlagEnum.NO.getCode())){
+            if(Objects.equals(accountFileDO.getIsDir(),FolderFlagEnum.YES.getCode())){
                 accountFileDO.setFileName(accountFileDO.getFileName()+"(1)");
             }else{
                 String[] split = accountFileDO.getFileName().split("\\.");

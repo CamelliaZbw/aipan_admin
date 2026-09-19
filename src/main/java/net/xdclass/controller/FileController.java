@@ -5,7 +5,6 @@ import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.interceptor.LoginInterceptor;
 import net.xdclass.service.AccountFileService;
-import net.xdclass.service.FileService;
 import net.xdclass.util.JsonData;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;

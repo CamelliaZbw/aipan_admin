@@ -2,9 +2,7 @@ package net.xdclass.dto;
 
 import com.baomidou.mybatisplus.annotation.*;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -20,6 +18,8 @@ import java.util.Date;
 @Getter
 @Setter
 @Builder
+@AllArgsConstructor
+@NoArgsConstructor
 @Schema(name = "AccountFileDO", description = "用户文件表")
 public class AccountFileDTO implements Serializable {
 
