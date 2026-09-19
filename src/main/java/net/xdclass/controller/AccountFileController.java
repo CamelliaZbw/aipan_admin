@@ -4,6 +4,7 @@ package net.xdclass.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import net.xdclass.controller.req.FileUpdateReq;
+import net.xdclass.controller.req.FileUploadReq;
 import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
@@ -48,13 +49,20 @@ public class AccountFileController {
         return JsonData.buildSuccess("重命名成功");
     }
 
-    /**
-     * 文件树接口
-     */
+    @Operation(summary = "获取文件树", description = "获取当前用户的文件夹树结构")
     @GetMapping("/folder/tree")
     public JsonData folderTree(){
         Long accountId = LoginInterceptor.threadLocal.get().getId();
         List<FolderTreeNodeDTO> list = accountFileService.folderTree(accountId);
         return JsonData.buildSuccess(list);
+    }
+
+    @Operation(summary = "小文件上传", description = "上传小文件到指定文件夹")
+    @PostMapping("upload")
+    public JsonData upload(FileUploadReq req){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        req.setAccountId(accountId);
+        accountFileService.upload(req);
+        return JsonData.buildSuccess("上传成功");
     }
 }

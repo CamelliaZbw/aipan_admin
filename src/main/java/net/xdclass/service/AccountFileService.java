@@ -1,6 +1,7 @@
 package net.xdclass.service;
 
 import net.xdclass.controller.req.FileUpdateReq;
+import net.xdclass.controller.req.FileUploadReq;
 import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
@@ -35,4 +36,10 @@ public interface AccountFileService {
      * @return
      */
     List<FolderTreeNodeDTO> folderTree(Long accountId);
+
+    /**
+     * 上传小文件
+     * @param req
+     */
+    void upload(FileUploadReq req);
 }

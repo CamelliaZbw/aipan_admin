@@ -3,16 +3,23 @@ package net.xdclass.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import net.xdclass.component.StoreEngine;
+import net.xdclass.config.MinioConfig;
 import net.xdclass.controller.req.FileUpdateReq;
+import net.xdclass.controller.req.FileUploadReq;
 import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.enums.BizCodeEnum;
+import net.xdclass.enums.FileTypeEnum;
 import net.xdclass.enums.FolderFlagEnum;
 import net.xdclass.exception.BizException;
 import net.xdclass.mapper.AccountFileMapper;
+import net.xdclass.mapper.FileMapper;
 import net.xdclass.model.AccountFileDO;
+import net.xdclass.model.FileDO;
 import net.xdclass.service.AccountFileService;
+import net.xdclass.util.CommonUtil;
 import net.xdclass.util.SpringBeanUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -29,6 +36,14 @@ public class AccountFileServiceImpl implements AccountFileService {
     @Resource
     private AccountFileMapper accountFileMapper;
 
+    @Resource
+    private StoreEngine fileStoreEngine;
+
+    @Resource
+    private MinioConfig minioConfig;
+
+    @Resource
+    private FileMapper fileMapper;
     /**
      * 通过父文件id和用户id查询子文件列表
      * @param parentId
@@ -151,6 +166,65 @@ public class AccountFileServiceImpl implements AccountFileService {
                 .stream().filter(node -> Objects.equals(node.getParentId(), 0L))
                 .collect(Collectors.toList());
         return folderTreeNodeDTOS;
+    }
+
+    /**
+     * 小文件上传
+     * 1.上传文件到存储引擎
+     * 2.保存文件的key和用户关系到数据库
+     * @param req
+     */
+    @Override
+    public void upload(FileUploadReq req) {
+        //1.上传文件到存储引擎
+        String storeFileObjectKey = storeFile(req);
+
+        //2.保存文件的key和用户关系到数据库
+        saveFileAndAccountFile(req,storeFileObjectKey);
+    }
+
+    /**
+     * 保存文件和账号文件的关系到数据库
+     * @param req
+     * @param storeFileObjectKey
+     */
+    public void saveFileAndAccountFile(FileUploadReq req, String storeFileObjectKey) {
+        //保存文件
+        FileDO fileDO = saveFile(req,storeFileObjectKey);
+
+        AccountFileDTO accountFileDTO = AccountFileDTO.builder()
+                .accountId(req.getAccountId())
+                .fileName(req.getFilename())
+                .parentId(req.getParentId())
+                .isDir(FolderFlagEnum.NO.getCode())
+                .fileId(fileDO.getId())
+                .fileSuffix(fileDO.getFileSuffix())
+                .fileType(FileTypeEnum.fromExtension(fileDO.getFileSuffix()).name())
+                .build();
+        saveAccountFile(accountFileDTO);
+    }
+
+    private FileDO saveFile(FileUploadReq req, String storeFileObjectKey) {
+        FileDO fileDO = FileDO.builder()
+                .accountId(req.getAccountId())
+                .fileName(req.getFilename())
+                .fileSuffix(CommonUtil.getFileSuffix(req.getFilename()))
+                .objectKey(storeFileObjectKey)
+                .fileSize(req.getFile() != null ? req.getFile().getSize() : req.getFileSize())
+                .identifier(req.getIdentifier()).build();
+        fileMapper.insert(fileDO);
+        return fileDO;
+    }
+
+    /**
+     * 上传文件到存储引擎 返回文件的存储路径
+     * @param req
+     * @return
+     */
+    private String storeFile(FileUploadReq req) {
+        String filePath = CommonUtil.getFilePath(req.getFilename());
+        fileStoreEngine.upload(minioConfig.getBucketName(),filePath,req.getFile());
+        return filePath;
     }
 
     /**
