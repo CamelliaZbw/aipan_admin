@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.xdclass.controller.req.FileUpdateReq;
 import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountFileDTO;
+import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.enums.BizCodeEnum;
 import net.xdclass.enums.FolderFlagEnum;
 import net.xdclass.exception.BizException;
@@ -14,9 +15,13 @@ import net.xdclass.model.AccountFileDO;
 import net.xdclass.service.AccountFileService;
 import net.xdclass.util.SpringBeanUtil;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -99,6 +104,53 @@ public class AccountFileServiceImpl implements AccountFileService {
             log.error("文件不存在");
             throw new BizException(BizCodeEnum.FILE_NOT_EXISTS);
         }
+    }
+
+    /**
+     * 获取文件树(非递归)
+     * 1.获取所有文件夹
+     * 2.创建文件树
+     * @param accountId
+     * @return
+     */
+    @Override
+    public List<FolderTreeNodeDTO> folderTree(Long accountId) {
+        //获取所有文件夹
+        List<AccountFileDO> folderList = accountFileMapper.selectList(
+                new QueryWrapper<AccountFileDO>()
+                        .eq("account_id", accountId)
+                        .eq("is_dir", FolderFlagEnum.YES.getCode())
+        );
+        if(CollectionUtils.isEmpty(folderList)){
+            return List.of();
+        }
+
+        //构建Map key为文件夹id value为文件夹对象
+        Map<Long, FolderTreeNodeDTO> folderMap = folderList.stream().collect(
+                Collectors.toMap(
+                        AccountFileDO::getId, accountFileDO ->
+                                FolderTreeNodeDTO.builder()
+                                        .id(accountFileDO.getId())
+                                        .parentId(accountFileDO.getParentId())
+                                        .label(accountFileDO.getFileName())
+                                        .children(new ArrayList<>())
+                                        .build()
+                )
+        );
+        //构建文件树 遍历Map
+        for(FolderTreeNodeDTO node : folderMap.values()){
+            Long parentId = node.getParentId();
+            if(parentId!=null && folderMap.containsKey(parentId)){
+                //获取父节点
+                FolderTreeNodeDTO parentNode = folderMap.get(parentId);
+                //将node插入到父节点的children中
+                parentNode.getChildren().add(node);
+            }
+        }
+        List<FolderTreeNodeDTO> folderTreeNodeDTOS = folderMap.values()
+                .stream().filter(node -> Objects.equals(node.getParentId(), 0L))
+                .collect(Collectors.toList());
+        return folderTreeNodeDTOS;
     }
 
     /**

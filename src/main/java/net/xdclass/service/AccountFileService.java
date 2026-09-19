@@ -3,6 +3,7 @@ package net.xdclass.service;
 import net.xdclass.controller.req.FileUpdateReq;
 import net.xdclass.controller.req.FolderCreateReq;
 import net.xdclass.dto.AccountFileDTO;
+import net.xdclass.dto.FolderTreeNodeDTO;
 
 import java.util.List;
 
@@ -27,4 +28,11 @@ public interface AccountFileService {
      * @param req
      */
     void rename(FileUpdateReq req);
+
+    /**
+     * 获取文件树
+     * @param accountId
+     * @return
+     */
+    List<FolderTreeNodeDTO> folderTree(Long accountId);
 }
