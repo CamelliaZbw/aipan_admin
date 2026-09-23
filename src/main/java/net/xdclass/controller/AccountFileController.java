@@ -3,10 +3,7 @@ package net.xdclass.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import net.xdclass.controller.req.FileBatchReq;
-import net.xdclass.controller.req.FileUpdateReq;
-import net.xdclass.controller.req.FileUploadReq;
-import net.xdclass.controller.req.FolderCreateReq;
+import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.interceptor.LoginInterceptor;
@@ -67,14 +64,21 @@ public class AccountFileController {
         return JsonData.buildSuccess("上传成功");
     }
 
-    /**
-     * 文件夹移动
-     */
+    @Operation(summary = "文件夹移动", description = "批量移动文件到指定文件夹")
     @PostMapping("move_batch")
     public JsonData moveFolder(@RequestBody  FileBatchReq req){
        Long accountId = LoginInterceptor.threadLocal.get().getId();
        req.setAccountId(accountId);
        int result = accountFileService.moveBatch(req);
        return JsonData.buildSuccess(result);
+    }
+
+    @Operation(summary = "批量文件删除", description = "批量删除选中的文件和文件夹")
+    @PostMapping("del_batch")
+    public JsonData delBatch(@RequestBody FileDelReq req){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        req.setAccountId(accountId);
+        accountFileService.delBatch(req);
+        return JsonData.buildSuccess("删除成功");
     }
 }

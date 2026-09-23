@@ -5,11 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import net.xdclass.component.StoreEngine;
+import net.xdclass.config.AccountConfig;
 import net.xdclass.config.MinioConfig;
-import net.xdclass.controller.req.FileBatchReq;
-import net.xdclass.controller.req.FileUpdateReq;
-import net.xdclass.controller.req.FileUploadReq;
-import net.xdclass.controller.req.FolderCreateReq;
+import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.enums.BizCodeEnum;
@@ -18,11 +16,14 @@ import net.xdclass.enums.FolderFlagEnum;
 import net.xdclass.exception.BizException;
 import net.xdclass.mapper.AccountFileMapper;
 import net.xdclass.mapper.FileMapper;
+import net.xdclass.mapper.StorageMapper;
 import net.xdclass.model.AccountFileDO;
 import net.xdclass.model.FileDO;
+import net.xdclass.model.StorageDO;
 import net.xdclass.service.AccountFileService;
 import net.xdclass.util.CommonUtil;
 import net.xdclass.util.SpringBeanUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -46,6 +47,13 @@ public class AccountFileServiceImpl implements AccountFileService {
 
     @Resource
     private FileMapper fileMapper;
+
+    @Resource
+    private StoreEngine storeEngine;
+
+    @Resource
+    private StorageMapper storageMapper;
+
     /**
      * 通过父文件id和用户id查询子文件列表
      * @param parentId
@@ -320,11 +328,14 @@ public class AccountFileServiceImpl implements AccountFileService {
         UpdateWrapper<AccountFileDO> updateWrapper = new UpdateWrapper<>();
         updateWrapper.in("id",req.getFileIds())
                 .set("parent_id", req.getTargetParentId());
+
         int updateCount = accountFileMapper.update(null, updateWrapper);
+
         if(updateCount!=req.getFileIds().size()){
             log.error("文件移动失败");
             throw new BizException(BizCodeEnum.FILE_BATCH_UPDATE_ERROR);
         }
+
         return updateCount;
     }
 
@@ -420,4 +431,36 @@ public class AccountFileServiceImpl implements AccountFileService {
         return accountFileDOList;
     }
 
+    /**
+     * 批量删除文件
+     * 1 检查是否满足：1、文件ID数量是否合法，2、文件是否属于当前用户
+     * 2 判断文件是否是文件夹，文件夹的话需要递归获取里面子文件ID，然后进行批量删除
+     * 3 需要更新账号存储空间使用情况
+     * 4 批量删除账号映射文件，考虑回收站如何设计
+     * @param req
+     * @return
+     */
+    @Override
+    public void delBatch(FileDelReq req) {
+        //1 检查是否满足：1、文件ID数量是否合法，2、文件是否属于当前用户
+        List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(), req.getAccountId());
+
+        List<AccountFileDO> storeAccountFileDOList = new ArrayList<>();
+
+        //2 判断文件是否是文件夹，文件夹的话需要递归获取里面子文件ID，然后进行批量删除
+        findAllAccountFileDOWithRecur(storeAccountFileDOList, accountFileDOList, false);
+
+        //3 需要更新账号存储空间使用情况
+        long allFileSize = storeAccountFileDOList
+                .stream()
+                .filter(file -> file.getIsDir().equals(FolderFlagEnum.NO.getCode()))
+                .mapToLong(AccountFileDO::getFileSize)
+                .sum();
+        StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", req.getAccountId()));
+        storageDO.setUsedSize(storageDO.getUsedSize() - allFileSize);
+
+        // 4 批量删除账号映射文件，考虑回收站如何设计
+        List<Long> allFileId = storeAccountFileDOList.stream().map(AccountFileDO::getFileId).collect(Collectors.toList());
+        accountFileMapper.deleteBatchIds(allFileId);
+    }
 }

@@ -1,9 +1,6 @@
 package net.xdclass.service;
 
-import net.xdclass.controller.req.FileBatchReq;
-import net.xdclass.controller.req.FileUpdateReq;
-import net.xdclass.controller.req.FileUploadReq;
-import net.xdclass.controller.req.FolderCreateReq;
+import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 
@@ -49,4 +46,10 @@ public interface AccountFileService {
      * @param req
      */
     int moveBatch(FileBatchReq req);
+
+    /**
+     * 批量文件删除
+     * @param req
+     */
+    void delBatch(FileDelReq req);
 }
