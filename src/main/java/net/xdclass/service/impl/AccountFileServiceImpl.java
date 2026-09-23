@@ -186,13 +186,40 @@ public class AccountFileServiceImpl implements AccountFileService {
      */
     @Override
     public void upload(FileUploadReq req) {
-        //1.上传文件到存储引擎
-        String storeFileObjectKey = storeFile(req);
+        //判断剩余空间是否能够存放文件
+        boolean storageEnough = checkAndUpdateCapacity(req.getAccountId(), req.getFile().getSize());
 
-        //2.保存文件的key和用户关系到数据库
-        saveFileAndAccountFile(req,storeFileObjectKey);
+        if (storageEnough){
+            //1.上传文件到存储引擎
+            String storeFileObjectKey = storeFile(req);
+
+            //2.保存文件的key和用户关系到数据库
+            saveFileAndAccountFile(req,storeFileObjectKey);
+        }else{
+            log.error("存储空间不足");
+            throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
+        }
+
     }
 
+    /**
+     * 判断剩余空间是否能够存放文件
+     * @param accountId
+     * @param fileSize
+     * @return
+     */
+    private boolean checkAndUpdateCapacity(Long accountId, Long fileSize) {
+        //1.判断剩余空间是否能够存放文件
+        StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", accountId));
+        if (storageDO.getUsedSize() + fileSize <= storageDO.getTotalSize()){
+            //2.增加用户的存储空间使用
+            storageDO.setUsedSize(storageDO.getUsedSize() + fileSize);
+            storageMapper.updateById(storageDO);
+            return true;
+        }else{
+            return false;
+        }
+    }
 
     /**
      * 保存文件和账号文件的关系到数据库
@@ -222,6 +249,7 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @return
      */
     private FileDO saveFile(FileUploadReq req, String storeFileObjectKey) {
+        //将文件插入到数据库中的file表中
         FileDO fileDO = FileDO.builder()
                 .accountId(req.getAccountId())
                 .fileName(req.getFilename())

@@ -18,16 +18,13 @@ public class Knife4jConfig {
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("小滴课堂AI网盘系统 API")
+                        .title("AI网盘系统 API")
                         .version("1.0")
                         .description("AI网盘系统")
-                        .termsOfService("https://xdclass.net")
-                        .license(new License().name("Apache 2.0").url("https://xdclass.net"))
                         // 添加作者信息
                         .contact(new Contact()
                                 .name("zbw") // 替换为作者的名字
                                 .email("zbw2758436060@164.com") // 替换为作者的电子邮件
-//                                .url("https://xdclass.net") // 替换为作者的网站或个人资料链接
                         )
                 ) ;
     }
