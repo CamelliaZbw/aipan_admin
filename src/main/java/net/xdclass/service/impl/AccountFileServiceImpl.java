@@ -236,6 +236,7 @@ public class AccountFileServiceImpl implements AccountFileService {
                 .parentId(req.getParentId())
                 .isDir(FolderFlagEnum.NO.getCode())
                 .fileId(fileDO.getId())
+                .fileSize(req.getFileSize())
                 .fileSuffix(fileDO.getFileSuffix())
                 .fileType(FileTypeEnum.fromExtension(fileDO.getFileSuffix()).name())
                 .build();
@@ -465,8 +466,6 @@ public class AccountFileServiceImpl implements AccountFileService {
      * 2 判断文件是否是文件夹，文件夹的话需要递归获取里面子文件ID，然后进行批量删除
      * 3 需要更新账号存储空间使用情况
      * 4 批量删除账号映射文件，考虑回收站如何设计
-     * @param req
-     * @return
      */
     @Override
     public void delBatch(FileDelReq req) {
@@ -486,9 +485,10 @@ public class AccountFileServiceImpl implements AccountFileService {
                 .sum();
         StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", req.getAccountId()));
         storageDO.setUsedSize(storageDO.getUsedSize() - allFileSize);
+        storageMapper.updateById(storageDO);
 
         // 4 批量删除账号映射文件，考虑回收站如何设计
-        List<Long> allFileId = storeAccountFileDOList.stream().map(AccountFileDO::getFileId).collect(Collectors.toList());
-        accountFileMapper.deleteBatchIds(allFileId);
+        List<Long> allFolderId = storeAccountFileDOList.stream().map(AccountFileDO::getId).collect(Collectors.toList());
+        accountFileMapper.deleteBatchIds(allFolderId);
     }
 }
