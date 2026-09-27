@@ -81,4 +81,13 @@ public class AccountFileController {
         accountFileService.delBatch(req);
         return JsonData.buildSuccess("删除成功");
     }
+
+    @Operation(summary = "批量文件复制", description = "批量复制文件到指定文件夹")
+    @PostMapping("copy_batch")
+    public JsonData copyBatch(@RequestBody FileBatchReq req){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        req.setAccountId(accountId);
+        accountFileService.copyBatch(req);
+        return JsonData.buildSuccess("复制成功");
+    }
 }

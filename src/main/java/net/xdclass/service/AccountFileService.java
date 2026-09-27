@@ -52,4 +52,11 @@ public interface AccountFileService {
      * @param req
      */
     void delBatch(FileDelReq req);
+
+    /**
+     * 批量文件复制
+     * @param req
+     * @return
+     */
+    void copyBatch(FileBatchReq req);
 }

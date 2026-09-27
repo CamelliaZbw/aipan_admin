@@ -1,5 +1,6 @@
 package net.xdclass.service.impl;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import jakarta.annotation.Resource;
@@ -84,6 +85,7 @@ public class AccountFileServiceImpl implements AccountFileService {
                 .fileName(req.getFolderName())
                 .parentId(req.getParentId())
                 .isDir(FolderFlagEnum.YES.getCode())
+                .fileSize(0L)
                 .build();
 
         return saveAccountFile(accountFileDTO);
@@ -236,7 +238,7 @@ public class AccountFileServiceImpl implements AccountFileService {
                 .parentId(req.getParentId())
                 .isDir(FolderFlagEnum.NO.getCode())
                 .fileId(fileDO.getId())
-                .fileSize(req.getFileSize())
+                .fileSize(req.getFile() != null ? req.getFile().getSize() : req.getFileSize())
                 .fileSuffix(fileDO.getFileSuffix())
                 .fileType(FileTypeEnum.fromExtension(fileDO.getFileSuffix()).name())
                 .build();
@@ -490,5 +492,90 @@ public class AccountFileServiceImpl implements AccountFileService {
         // 4 批量删除账号映射文件，考虑回收站如何设计
         List<Long> allFolderId = storeAccountFileDOList.stream().map(AccountFileDO::getId).collect(Collectors.toList());
         accountFileMapper.deleteBatchIds(allFolderId);
+    }
+
+    /**
+     * 批量复制文件
+     * 1.复制的id是否合法
+     * 2.目标文件夹是否合法
+     * 3.进行拷贝 递归
+     * 4.计算存储空间 更新账号存储空间使用情况
+     * 5.存储文件
+     * @param req
+     * @return
+     */
+    @Override
+    public void copyBatch(FileBatchReq req) {
+        //1.复制的id是否合法
+        List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(), req.getAccountId());
+
+        //2.目标文件夹是否合法
+        checkTargetPatentIdLegal(req);
+
+        //3.进行拷贝 递归
+        List<AccountFileDO> accountFileDOS = findBatchCopyFileDOWithRecur(accountFileDOList,req.getTargetParentId());
+
+        //4 计算存储空间 更新账号存储空间使用情况
+        long sum = accountFileDOS.stream()
+                .filter(file -> Objects.equals(file.getIsDir(), FolderFlagEnum.NO.getCode()))
+                .mapToLong(AccountFileDO::getFileSize).sum();
+
+        boolean isCapacityEnough = checkAndUpdateCapacity(req.getAccountId(), sum);
+
+        if(isCapacityEnough){
+            log.info("存储空间充足，进行文件复制");
+            accountFileMapper.insertFileBatch(accountFileDOS);
+        }else{
+            log.error("存储空间不足");
+            throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
+        }
+    }
+
+    /**
+     * 递归处理将(子文件)文件夹放入list中
+     * @param accountFileDOList
+     * @param targetParentId
+     */
+    private List<AccountFileDO> findBatchCopyFileDOWithRecur(
+            List<AccountFileDO> accountFileDOList,Long targetParentId
+    ){
+        List<AccountFileDO> accountFileDOS = new ArrayList<>();
+        accountFileDOList.forEach(accountFileDO -> {doCopyChildRecord(accountFileDOS, accountFileDO, targetParentId);});
+        return accountFileDOS;
+    }
+
+    /**
+     * 递归处理 包括子文件夹和子文件
+     * @param accountFileDOS
+     * @param accountFileDO
+     * @param targetParentId
+     */
+    private void doCopyChildRecord(List<AccountFileDO> accountFileDOS, AccountFileDO accountFileDO, Long targetParentId){
+        Long oldId = accountFileDO.getId();
+
+        accountFileDO.setParentId(targetParentId);
+        accountFileDO.setId(IdUtil.getSnowflakeNextId());
+        accountFileDO.setGmtCreate(null);
+        accountFileDO.setGmtModified(null);
+
+        processFileNameDuplicate(accountFileDO);
+
+        accountFileDOS.add(accountFileDO);
+
+        if (Objects.equals(accountFileDO.getIsDir(), FolderFlagEnum.YES.getCode())){
+            List<AccountFileDO> childFileList =  findChildAccountFile(oldId, accountFileDO.getAccountId());
+            if (CollectionUtils.isEmpty(childFileList)){
+                return;
+            }else{
+                childFileList.forEach(childFile -> doCopyChildRecord(accountFileDOS, childFile, accountFileDO.getId()));
+            }
+        }
+
+    }
+
+    private List<AccountFileDO> findChildAccountFile(Long oldId, Long accountId) {
+        return accountFileMapper.selectList(new QueryWrapper<AccountFileDO>()
+                .eq("parent_id", oldId)
+                .eq("account_id", accountId));
     }
 }
