@@ -90,4 +90,13 @@ public class AccountFileController {
         accountFileService.copyBatch(req);
         return JsonData.buildSuccess("复制成功");
     }
+
+    @Operation(summary = "文件秒传", description = "快速上传文件")
+    @PostMapping("second_upload")
+    public JsonData secondUpload(@RequestBody FileSecondUploadReq req){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        req.setAccountId(accountId);
+        Boolean flog = accountFileService.secondUpload(req);
+        return JsonData.buildSuccess(flog);
+    }
 }

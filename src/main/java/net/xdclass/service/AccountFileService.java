@@ -59,4 +59,10 @@ public interface AccountFileService {
      * @return
      */
     void copyBatch(FileBatchReq req);
+
+    /**
+     * 文件秒传
+     * @param req
+     */
+    Boolean secondUpload(FileSecondUploadReq req);
 }

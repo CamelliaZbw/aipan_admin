@@ -28,10 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -309,7 +306,7 @@ public class AccountFileServiceImpl implements AccountFileService {
                             .eq("account_id", accountFileDTO.getAccountId())
             );
             if(accountFileDO==null){
-                throw new BizException(BizCodeEnum.FILE_NOT_EXISTS);
+                throw new BizException(BizCodeEnum.FILE_TARGET_PARENT_ILLEGAL);
             }
         }
     }
@@ -507,13 +504,13 @@ public class AccountFileServiceImpl implements AccountFileService {
     @Override
     public void copyBatch(FileBatchReq req) {
         //1.复制的id是否合法
-        List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(), req.getAccountId());
+        List<AccountFileDO> prepareAccountFileDOS = checkFileIdLegal(req.getFileIds(), req.getAccountId());
 
         //2.目标文件夹是否合法
         checkTargetPatentIdLegal(req);
 
         //3.进行拷贝 递归
-        List<AccountFileDO> accountFileDOS = findBatchCopyFileDOWithRecur(accountFileDOList,req.getTargetParentId());
+        List<AccountFileDO> accountFileDOS = findBatchCopyFileDOWithRecur(prepareAccountFileDOS,req.getTargetParentId());
 
         //4 计算存储空间 更新账号存储空间使用情况
         long sum = accountFileDOS.stream()
@@ -573,9 +570,53 @@ public class AccountFileServiceImpl implements AccountFileService {
 
     }
 
+    /**
+     * 通过父Id查询子文件
+     * @param oldId
+     * @param accountId
+     * @return
+     */
     private List<AccountFileDO> findChildAccountFile(Long oldId, Long accountId) {
         return accountFileMapper.selectList(new QueryWrapper<AccountFileDO>()
                 .eq("parent_id", oldId)
                 .eq("account_id", accountId));
     }
+
+    /**
+     * 文件秒传
+     * 1.文件是否已经存在
+     * 2.检查空间是否充足
+     * 3.重新绑定关系
+     * @param req
+     * @return
+     */
+    @Override
+    public Boolean secondUpload(FileSecondUploadReq req) {
+        //1.文件是否已经存在
+        FileDO fileDO = fileMapper.selectOne(new QueryWrapper<FileDO>()
+                .eq("identifier", req.getIdentifier()));
+        //2.检查空间是否充足
+        if(fileDO!=null && checkAndUpdateCapacity(req.getAccountId(), fileDO.getFileSize())){
+            AccountFileDTO accountFileDTO = AccountFileDTO.builder()
+                    .id(IdUtil.getSnowflakeNextId())
+                    .accountId(req.getAccountId())
+                    .isDir(FolderFlagEnum.NO.getCode())
+                    .parentId(req.getParentId())
+                    .fileId(fileDO.getId())
+                    .fileSize(fileDO.getFileSize())
+                    .fileSuffix(fileDO.getFileSuffix())
+                    .fileName(req.getFilename())
+                    .fileType(FileTypeEnum.fromExtension(fileDO.getFileSuffix()).name())
+                    .del(false)
+                    .gmtCreate(new Date())
+                    .gmtModified(new Date())
+                    .build();
+            saveAccountFile(accountFileDTO);
+            return true;
+        }else{
+            log.error("文件不存在，或者空间不足");
+            throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
+        }
+    }
+
 }

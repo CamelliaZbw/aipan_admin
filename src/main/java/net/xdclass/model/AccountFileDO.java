@@ -8,8 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.util.Date;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
 /**
  * <p>
@@ -22,6 +21,9 @@ import lombok.Setter;
 @Getter
 @Setter
 @TableName("account_file")
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
 @Schema(name = "AccountFileDO", description = "用户文件表")
 public class AccountFileDO implements Serializable {
 
