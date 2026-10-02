@@ -26,6 +26,7 @@ import net.xdclass.util.CommonUtil;
 import net.xdclass.util.SpringBeanUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.*;
@@ -184,6 +185,7 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @param req
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void upload(FileUploadReq req) {
         //判断剩余空间是否能够存放文件
         boolean storageEnough = checkAndUpdateCapacity(req.getAccountId(), req.getFile().getSize());
@@ -342,6 +344,7 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @param req
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int moveBatch(FileBatchReq req) {
         //1.查看被转移的文件id是否合法
         List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(),req.getAccountId());
@@ -591,6 +594,7 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @return
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean secondUpload(FileSecondUploadReq req) {
         //1.文件是否已经存在
         FileDO fileDO = fileMapper.selectOne(new QueryWrapper<FileDO>()

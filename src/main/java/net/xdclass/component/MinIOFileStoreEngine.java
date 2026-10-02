@@ -1,5 +1,6 @@
 package net.xdclass.component;
 
+import com.amazonaws.HttpMethod;
 import com.amazonaws.services.s3.AmazonS3Client;
 import com.amazonaws.services.s3.model.*;
 import jakarta.annotation.Resource;
@@ -11,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -219,5 +221,88 @@ public class MinIOFileStoreEngine implements StoreEngine {
         } catch (IOException e) {
             log.error("下载 bucket {} 中对象 {} 失败: {}", bucketName, objectKey, e.getMessage(), e);
         }
+    }
+
+    /**
+     * 查询分片数据
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param uploadId 分片上传ID
+     * @return 分片列表对象
+     */
+    @Override
+    public PartListing listMultipart(String bucketName, String objectKey, String uploadId) {
+        try {
+            ListPartsRequest request = new ListPartsRequest(bucketName, objectKey, uploadId);
+            PartListing partListing = amazonS3Client.listParts(request);
+            return partListing;
+        } catch (Exception e) {
+            log.error("errmsg: {}" ,e.getMessage(), e);
+            return null;
+        }
+    }
+
+    /**
+     * 1-初始化分片上传任务,获取uploadId,如果初始化时有 uploadId，说明是断点续传，不能重新生成 uploadId
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param metadata 对象元数据
+     * @return 初始化分片上传结果对象，包含uploadId等信息
+     */
+    @Override
+    public InitiateMultipartUploadResult initMultipartUploadTask(String bucketName, String objectKey, ObjectMetadata metadata) {
+        try {
+            InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest(bucketName, objectKey, metadata);
+            InitiateMultipartUploadResult result = amazonS3Client.initiateMultipartUpload(request);
+            return result;
+        } catch (Exception e) {
+            log.error("errmsg: {}" ,e.getMessage(), e);
+            return null;
+        }
+    }
+
+    /**
+     * 2-生成分片上传地址，返回给前端
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param httpMethod HTTP方法，如GET、PUT等
+     * @param expiration 签名过期时间
+     * @param params 签名中包含的参数
+     * @return 生成的预签名URL
+     */
+    @Override
+    public URL genePreSignedUrl(String bucketName, String objectKey, HttpMethod httpMethod, Date expiration, Map<String, Object> params) {
+        try {
+            GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(bucketName, objectKey,httpMethod)
+                    .withExpiration(expiration);
+
+            for (Map.Entry<String, Object> entry : params.entrySet()) {
+                request.addRequestParameter(entry.getKey(), entry.getValue().toString());
+            }
+
+            // 生成预签名URL
+            URL url = amazonS3Client.generatePresignedUrl(request);
+            return url;
+        } catch (Exception e) {
+            log.error("errmsg: {}" ,e.getMessage(), e);
+            return null;
+        }
+
+    }
+
+    /**
+     * 3-合并分片
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param uploadId 分片上传ID
+     * @param partETags 分片ETag列表，用于验证分片的完整性
+     * @return 完成分片上传结果对象
+     */
+    @Override
+    public CompleteMultipartUploadResult mergeChunks(String bucketName, String objectKey, String uploadId, List<PartETag> partETags) {
+        CompleteMultipartUploadRequest req = new CompleteMultipartUploadRequest(bucketName, objectKey, uploadId, partETags);
+        CompleteMultipartUploadResult result = amazonS3Client.completeMultipartUpload(req);
+        return result;
+
     }
 }

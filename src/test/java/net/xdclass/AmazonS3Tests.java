@@ -13,9 +13,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.net.URL;
-import java.util.Date;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @SpringBootTest
 @Slf4j
@@ -148,5 +147,115 @@ class AmazonS3Tests {
 		//生成对应的URL
 		URL url = amazonS3Client.generatePresignedUrl(request);
 		log.info("url: " + url);
+	}
+
+	//=====================大文件======================
+
+	/**
+	 * 第一步：测试初始化分片任务, 获取uploadId
+	 * 如果初始化时有 uploadId，说明是断点续传，不能重新生成 uploadId
+	 *
+	 * 第三步：合并分片
+	 * 用uploadId标识特定的分片上传事件，检查分片数量是否与预期一致，然后合并
+	 * 其他步骤：获取已经上传的分片文件, 未上传完成，调用接口获取上传进度
+	 */
+	@Test
+	public void testInitiateMultipartUploadTask() {
+		String bucketname = "ai-pan";
+		String objectkey = "/aa/test.txt";
+
+		ObjectMetadata objectMetadata = new ObjectMetadata();
+		objectMetadata.setContentType("text/plain");
+
+		//初始化分片上传请求
+		InitiateMultipartUploadRequest initReq = new InitiateMultipartUploadRequest(bucketname, objectkey, objectMetadata);
+
+		//初始化分片上传任务
+		InitiateMultipartUploadResult uploadResult = amazonS3Client.initiateMultipartUpload(initReq);
+		String uploadId = uploadResult.getUploadId();
+		log.info("uploadId: {}" , uploadId);
+	}
+
+	/**
+	 * 第二步：测试初始化并生成多个预签名URL，返回给前端
+	 * 获取多个分片上传地址，返回临时MinIO地址，前端直接上传到Minio里面
+	 */
+	@Test
+	public void testGenePreSignedUrls(){
+		String bucketname = "ai-pan";
+		String objectkey = "/aa/test.txt";
+		int chunkCount = 4;
+		String uploadId = "NWVjYWUyY2UtYjhlOS00MWFiLThmMmEtNjFkMjUyNjhkNjUxLjdjMDVkNzRlLTc3MTUtNDExNS05MjM2LTY2ZGZlZmYwMGU5Zg";
+
+		//存储url签名地址
+		List<String> preSignedUrls = new ArrayList<>(chunkCount);
+		for(int i =1 ; i<=4 ; i++){
+			//配置过期时间
+			Date expireTime = DateUtil.offsetMillisecond(new Date(), 1000 * 60 * 60);
+
+			//创建生成预签名地址的请求
+			GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(bucketname, objectkey)
+					.withExpiration(expireTime).withMethod(HttpMethod.PUT);
+
+			request.addRequestParameter("uploadId", uploadId);
+			request.addRequestParameter("partNumber", String.valueOf(i));
+
+			URL url = amazonS3Client.generatePresignedUrl(request);
+			preSignedUrls.add(url.toString());
+			log.info("url:{}",url);
+		}
+	}
+
+	@Test
+	public void testMergeChunks(){
+		String bucketname = "ai-pan";
+		String objectkey = "/aa/test.txt";
+		String uploadId = "NWVjYWUyY2UtYjhlOS00MWFiLThmMmEtNjFkMjUyNjhkNjUxLjdjMDVkNzRlLTc3MTUtNDExNS05MjM2LTY2ZGZlZmYwMGU5Zg";
+		int chunkCount = 4;
+
+		//创建合并分片请求
+		ListPartsRequest request = new ListPartsRequest(bucketname, objectkey, uploadId);
+		//获取分片列表
+		PartListing partListing = amazonS3Client.listParts(request);
+		List<PartSummary> parts = partListing.getParts();
+
+		if(parts.size()!=chunkCount){
+			throw new RuntimeException("分片数量不一致");
+		}
+
+		//创建完成分片上传请求 进行合并
+		CompleteMultipartUploadRequest completeRequest = new CompleteMultipartUploadRequest()
+				.withBucketName(bucketname)
+				.withKey(objectkey)
+				.withUploadId(uploadId)
+				.withPartETags(parts.stream()
+						.map(part ->
+								new PartETag(part.getPartNumber(), part.getETag()))
+						.collect(Collectors.toList()));
+		//执行合并分片上传
+		CompleteMultipartUploadResult completeMultipartUploadResult = amazonS3Client.completeMultipartUpload(completeRequest);
+	}
+
+	@Test
+	public void testGetUploadProgress(){
+		String bucketname = "ai-pan";
+		String objectkey = "/aa/test.txt";
+		String uploadId = "NWVjYWUyY2UtYjhlOS00MWFiLThmMmEtNjFkMjUyNjhkNjUxLjdjMDVkNzRlLTc3MTUtNDExNS05MjM2LTY2ZGZlZmYwMGU5Zg";
+
+		//判断文件是否已经上传完成
+		boolean doesObjectExist = amazonS3Client.doesObjectExist(bucketname, objectkey);
+
+		if(!doesObjectExist){
+			//文件未上传完成，获取已上传的分片
+			ListPartsRequest request = new ListPartsRequest(bucketname, objectkey, uploadId);
+			PartListing partListing = amazonS3Client.listParts(request);
+			List<PartSummary> parts = partListing.getParts();
+
+			//返回结果，文件未上传完成，获取已上传的分片
+			Map<String , Object> result = new HashMap<>(2);
+			result.put("finished", false);
+			result.put("existsParts",parts);
+		}
+
 	}
 }
