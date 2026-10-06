@@ -1,0 +1,13 @@
+package net.xdclass.service;
+
+import net.xdclass.controller.req.FileChunkInitTaskReq;
+import net.xdclass.dto.FileChunkDTO;
+
+public interface FileChunkService {
+    /**
+     * 初始化文件分片上传任务
+     * @param req
+     * @return
+     */
+    FileChunkDTO initFileChunkTask(FileChunkInitTaskReq req);
+}

@@ -5,9 +5,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
+import net.xdclass.dto.FileChunkDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.interceptor.LoginInterceptor;
 import net.xdclass.service.AccountFileService;
+import net.xdclass.service.FileChunkService;
 import net.xdclass.util.JsonData;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +22,9 @@ import java.util.List;
 public class AccountFileController {
     @Autowired
     private AccountFileService accountFileService;
+
+    @Autowired
+    private FileChunkService fileChunkService;
 
     @Operation(summary = "获取文件列表", description = "根据父文件夹ID获取当前用户下的文件列表")
     @GetMapping("list")
@@ -98,5 +103,13 @@ public class AccountFileController {
         req.setAccountId(accountId);
         Boolean flog = accountFileService.secondUpload(req);
         return JsonData.buildSuccess(flog);
+    }
+
+    @Operation(summary = "初始化文件分片上传任务", description = "初始化文件分片上传任务")
+    public JsonData initFileChunkTask(@RequestBody FileChunkInitTaskReq req){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        req.setAccountId(accountId);
+        FileChunkDTO fileChunkDTO = fileChunkService.initFileChunkTask(req);
+        return JsonData.buildSuccess("初始化成功");
     }
 }
