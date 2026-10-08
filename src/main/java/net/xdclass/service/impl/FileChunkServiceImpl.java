@@ -1,15 +1,15 @@
 package net.xdclass.service.impl;
 
 import cn.hutool.core.date.DateTime;
-import cn.hutool.core.date.DateUnit;
 import cn.hutool.core.date.DateUtil;
 import com.amazonaws.HttpMethod;
-import com.amazonaws.services.s3.model.InitiateMultipartUploadResult;
-import com.amazonaws.services.s3.model.ObjectMetadata;
+import com.amazonaws.services.s3.model.*;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import net.xdclass.component.StoreEngine;
 import net.xdclass.config.MinioConfig;
 import net.xdclass.controller.req.FileChunkInitTaskReq;
+import net.xdclass.controller.req.FileChunkMergeReq;
+import net.xdclass.controller.req.FileUploadReq;
 import net.xdclass.dto.FileChunkDTO;
 import net.xdclass.enums.BizCodeEnum;
 import net.xdclass.exception.BizException;
@@ -17,6 +17,7 @@ import net.xdclass.mapper.FileChunkMapper;
 import net.xdclass.mapper.StorageMapper;
 import net.xdclass.model.FileChunkDO;
 import net.xdclass.model.StorageDO;
+import net.xdclass.service.AccountFileService;
 import net.xdclass.service.FileChunkService;
 import net.xdclass.util.CommonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,10 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URL;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class FileChunkServiceImpl implements FileChunkService {
@@ -45,6 +44,8 @@ public class FileChunkServiceImpl implements FileChunkService {
 
     @Autowired
     private MinioConfig minioConfig;
+    @Autowired
+    private AccountFileService accountFileService;
 
     /**
      * 检查存储空间是否够(合并文件的时候进行校验更新存储空间)
@@ -119,5 +120,67 @@ public class FileChunkServiceImpl implements FileChunkService {
         URL url = storeEngine.genePreSignedUrl(minioConfig.getBucketName(), task.getObjectKey(), HttpMethod.PUT, expireTime, params);
 
         return url.toString();
+    }
+
+    /**
+     * 获取任务和分片列表，检查是否足够合并
+     * 检查存储空间和更新
+     * 合并分片
+     * 判断合并分片是否成功
+     * 存储文件和关联信息到数据库
+     * 根据唯一标识符删除相关分片信息
+     * @param req
+     */
+    @Override
+    public void mergeFileChunk(FileChunkMergeReq req) {
+        //1.获取任务和分片列表，检查是否足够合并
+        FileChunkDO task = fileChunkMapper.selectOne(new QueryWrapper<FileChunkDO>()
+                .eq("account_id", req.getAccountId())
+                .eq("identifier", req.getIdentifier())
+        );
+        if(task==null){
+            throw new BizException(BizCodeEnum.FILE_CHUNK_TASK_NOT_EXISTS);
+        }
+
+        //minio中的分片数量不足
+        PartListing partListing = storeEngine.listMultipart(task.getBucketName(), task.getObjectKey(), task.getUploadId());
+        List<PartSummary> parts = partListing.getParts();
+        if(parts.size() != task.getChunkNum()){
+            throw new BizException(BizCodeEnum.FILE_CHUNK_NOT_ENOUGH);
+        }
+
+
+        //2.检查存储空间和更新
+        StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", req.getAccountId()));
+        if(storageDO.getUsedSize()+task.getTotalSize() > storageDO.getTotalSize()){
+            throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
+        }
+
+        long totalSize = parts.stream().map(PartSummary::getSize).mapToLong(Long::longValue).sum();
+        storageDO.setUsedSize(storageDO.getUsedSize() + totalSize);
+        storageMapper.updateById(storageDO);
+
+        //3.合并分片
+        CompleteMultipartUploadResult result = storeEngine.mergeChunks(task.getBucketName(),
+                task.getObjectKey(),
+                task.getUploadId(),
+                parts.stream().map(
+                        part -> new PartETag(part.getPartNumber(), part.getETag()))
+                        .collect(Collectors.toList()));
+
+        if(result.getETag() != null) {
+            FileUploadReq fileUploadReq = new FileUploadReq();
+            fileUploadReq.setAccountId(req.getAccountId())
+                    .setParentId(req.getParentId())
+                    .setFileSize(totalSize)
+                    .setIdentifier(req.getIdentifier())
+                    .setFilename(task.getFileName())
+                    .setFile(null);
+            accountFileService.saveFileAndAccountFile(fileUploadReq,task.getObjectKey());
+
+            fileChunkMapper.deleteById(new QueryWrapper<FileChunkDO>()
+                    .eq("account_id", req.getAccountId())
+                    .eq("identifier", req.getIdentifier()));
+        }
     }
 }

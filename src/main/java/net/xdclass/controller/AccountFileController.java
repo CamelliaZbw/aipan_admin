@@ -127,4 +127,13 @@ public class AccountFileController {
         String uploadUrl = fileChunkService.genPreSignUploadUrl(accountId, identifier, partNumber);
         return JsonData.buildSuccess(uploadUrl);
     }
+
+    @Operation(summary = "合并文件分片", description = "合并文件分片")
+    @PutMapping("merge_file_chunk")
+    public JsonData mergeFileChunk(@RequestBody FileChunkMergeReq req){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        req.setAccountId(accountId);
+        fileChunkService.mergeFileChunk(req);
+        return JsonData.buildSuccess("合并成功");
+    }
 }

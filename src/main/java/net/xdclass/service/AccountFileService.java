@@ -65,4 +65,11 @@ public interface AccountFileService {
      * @param req
      */
     Boolean secondUpload(FileSecondUploadReq req);
+
+    /**
+     * 保存文件和用户的关系
+     * @param req
+     * @param storeFileObjectKey
+     */
+    void saveFileAndAccountFile(FileUploadReq req, String storeFileObjectKey);
 }
