@@ -27,5 +27,5 @@ public class MinioConfig {
     /**
      * 设置过期时间 为10分钟
      */
-    private Long PRE_SING_URL_EXPIRE_TIME = 1000 * 60 * 10L;
+    private Long preSignUrlExpireTime = 1000 * 60 * 30L;
 }

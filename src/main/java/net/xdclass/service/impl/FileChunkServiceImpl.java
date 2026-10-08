@@ -1,5 +1,9 @@
 package net.xdclass.service.impl;
 
+import cn.hutool.core.date.DateTime;
+import cn.hutool.core.date.DateUnit;
+import cn.hutool.core.date.DateUtil;
+import com.amazonaws.HttpMethod;
 import com.amazonaws.services.s3.model.InitiateMultipartUploadResult;
 import com.amazonaws.services.s3.model.ObjectMetadata;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -21,7 +25,11 @@ import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 public class FileChunkServiceImpl implements FileChunkService {
@@ -50,6 +58,7 @@ public class FileChunkServiceImpl implements FileChunkService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FileChunkDTO initFileChunkTask(FileChunkInitTaskReq req) {
+        //检查存储空间是否足够
         StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", req.getAccountId()));
         if(storageDO.getUsedSize()+req.getTotalSize() > storageDO.getTotalSize()){
             throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
@@ -60,6 +69,7 @@ public class FileChunkServiceImpl implements FileChunkService {
         // 根据文件名推断内容类型
         String contentType = MediaTypeFactory.getMediaType(objectKey).orElse(MediaType.APPLICATION_OCTET_STREAM).toString();
 
+        //配置元数据
         ObjectMetadata objectMetadata = new ObjectMetadata();
         objectMetadata.setContentType(contentType);
 
@@ -79,11 +89,35 @@ public class FileChunkServiceImpl implements FileChunkService {
             .setUploadId(uploadId)
             .setBucketName(minioConfig.getBucketName())
             .setObjectKey(objectKey);
+
         fileChunkMapper.insert(task);
 
         FileChunkDTO fileChunkDTO = new FileChunkDTO(task)
                 .setFinished(false)
                 .setExistParts(new ArrayList<>());
         return fileChunkDTO;
+    }
+
+    @Override
+    public String genPreSignUploadUrl(Long accountId, String identifier, int partNumber) {
+        FileChunkDO task = fileChunkMapper.selectOne(new QueryWrapper<FileChunkDO>()
+                .eq("account_id", accountId)
+                .eq("identifier", identifier)
+        );
+
+        if(task == null){
+            throw new BizException(BizCodeEnum.FILE_CHUNK_TASK_NOT_EXISTS);
+        }
+
+        //配置过期时间
+        DateTime expireTime = DateUtil.offsetMillisecond(new Date(), minioConfig.getPreSignUrlExpireTime().intValue());
+
+        //生成预签名URL
+        Map<String, Object> params = new HashMap<>();
+        params.put("partNumber", partNumber);
+        params.put("uploadId", task.getUploadId());
+        URL url = storeEngine.genePreSignedUrl(minioConfig.getBucketName(), task.getObjectKey(), HttpMethod.PUT, expireTime, params);
+
+        return url.toString();
     }
 }

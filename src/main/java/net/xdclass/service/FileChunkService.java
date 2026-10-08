@@ -10,4 +10,6 @@ public interface FileChunkService {
      * @return
      */
     FileChunkDTO initFileChunkTask(FileChunkInitTaskReq req);
+
+    String genPreSignUploadUrl(Long accountId, String identifier, int partNumber);
 }

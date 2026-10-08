@@ -106,10 +106,25 @@ public class AccountFileController {
     }
 
     @Operation(summary = "初始化文件分片上传任务", description = "初始化文件分片上传任务")
+    @PostMapping("init_file_chunk_task")
     public JsonData initFileChunkTask(@RequestBody FileChunkInitTaskReq req){
         Long accountId = LoginInterceptor.threadLocal.get().getId();
         req.setAccountId(accountId);
         FileChunkDTO fileChunkDTO = fileChunkService.initFileChunkTask(req);
-        return JsonData.buildSuccess("初始化成功");
+        return JsonData.buildSuccess(fileChunkDTO);
+    }
+
+    /**
+     * @param identifier 大文件的唯一标识
+     * @param partNumber 分片编号
+     * @return
+     */
+    @Operation(summary = "获取文件分片上传地址", description = "获取文件分片上传地址")
+    @GetMapping("get_file_chunk_upload_url/{identifier}/{partNumber}")
+    public JsonData getFileChunkUploadUrl(@PathVariable("identifier") String identifier
+            , @PathVariable("partNumber") int partNumber){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        String uploadUrl = fileChunkService.genPreSignUploadUrl(accountId, identifier, partNumber);
+        return JsonData.buildSuccess(uploadUrl);
     }
 }
