@@ -20,6 +20,7 @@ import net.xdclass.model.StorageDO;
 import net.xdclass.service.AccountFileService;
 import net.xdclass.service.FileChunkService;
 import net.xdclass.util.CommonUtil;
+import net.xdclass.util.SpringBeanUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
@@ -48,6 +49,8 @@ public class FileChunkServiceImpl implements FileChunkService {
     private AccountFileService accountFileService;
 
     /**
+     * 初始化上传任务
+     *
      * 检查存储空间是否够(合并文件的时候进行校验更新存储空间)
      * 根据文件名推断内容类型
      * 初始化分片上传,获取上传ID
@@ -96,9 +99,17 @@ public class FileChunkServiceImpl implements FileChunkService {
         FileChunkDTO fileChunkDTO = new FileChunkDTO(task)
                 .setFinished(false)
                 .setExistParts(new ArrayList<>());
+
         return fileChunkDTO;
     }
 
+    /**
+     * 生成预签名URL
+     * @param accountId
+     * @param identifier
+     * @param partNumber
+     * @return
+     */
     @Override
     public String genPreSignUploadUrl(Long accountId, String identifier, int partNumber) {
         FileChunkDO task = fileChunkMapper.selectOne(new QueryWrapper<FileChunkDO>()
@@ -123,6 +134,8 @@ public class FileChunkServiceImpl implements FileChunkService {
     }
 
     /**
+     * 合并分片
+     *
      * 获取任务和分片列表，检查是否足够合并
      * 检查存储空间和更新
      * 合并分片
@@ -182,5 +195,43 @@ public class FileChunkServiceImpl implements FileChunkService {
                     .eq("account_id", req.getAccountId())
                     .eq("identifier", req.getIdentifier()));
         }
+    }
+
+    /**
+     * 获取上传进度
+     * @param accountId
+     * @param identifier
+     * @return
+     */
+    @Override
+    public FileChunkDTO listFileChunk(Long accountId, String identifier) {
+        //查看分片任务是否存在
+        FileChunkDO task = fileChunkMapper.selectOne(new QueryWrapper<FileChunkDO>()
+                .eq("account_id", accountId)
+                .eq("identifier", identifier));
+        if(task == null){
+            throw new BizException(BizCodeEnum.FILE_CHUNK_TASK_NOT_EXISTS);
+        }
+
+        FileChunkDTO result = SpringBeanUtil.copyProperties(task, FileChunkDTO.class);
+
+        boolean exist = storeEngine.doesObjectExist(task.getBucketName(), task.getObjectKey());
+        if(!exist){
+            //未上传大文件
+            PartListing partListing = storeEngine.listMultipart(task.getBucketName(), task.getObjectKey(), task.getUploadId());
+            List<PartSummary> parts = partListing.getParts();
+
+            if(parts.size() != task.getChunkNum()){
+                //未上传完毕
+                result.setFinished(false);
+                result.setExistParts(parts);
+            }else{
+                //所有分片上传完毕 可合并
+                result.setFinished(true);
+                result.setExistParts(parts);
+            }
+        }
+
+        return result;
     }
 }

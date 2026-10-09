@@ -136,4 +136,11 @@ public class AccountFileController {
         fileChunkService.mergeFileChunk(req);
         return JsonData.buildSuccess("合并成功");
     }
+
+    @GetMapping("/chunk_upload_progress/{identifier}")
+    public JsonData chunkUploadProgress(@PathVariable("identifier") String identifier){
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        FileChunkDTO fileChunkDTO = fileChunkService.listFileChunk(accountId,identifier);
+        return JsonData.buildSuccess(fileChunkDTO);
+    }
 }
