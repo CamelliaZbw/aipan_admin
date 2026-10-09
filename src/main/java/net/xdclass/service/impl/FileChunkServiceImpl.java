@@ -191,9 +191,7 @@ public class FileChunkServiceImpl implements FileChunkService {
                     .setFile(null);
             accountFileService.saveFileAndAccountFile(fileUploadReq,task.getObjectKey());
 
-            fileChunkMapper.deleteById(new QueryWrapper<FileChunkDO>()
-                    .eq("account_id", req.getAccountId())
-                    .eq("identifier", req.getIdentifier()));
+            fileChunkMapper.deleteById(task.getChunkNum());
         }
     }
 
