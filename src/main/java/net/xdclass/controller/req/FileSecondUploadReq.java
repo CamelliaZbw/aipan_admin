@@ -12,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
+@Schema(name = "FileSecondUploadReq", description = "文件秒传请求")
 public class FileSecondUploadReq {
     @Schema(description = "文件名", example = "report.pdf")
     private String filename;
@@ -24,10 +25,4 @@ public class FileSecondUploadReq {
 
     @Schema(description = "父文件夹id", example = "0")
     private Long parentId;
-//
-//    @Schema(description = "文件大小（字节）", example = "1048576")
-//    private Long fileSize;
-//
-//    @Schema(description = "文件")
-//    private MultipartFile file;
 }

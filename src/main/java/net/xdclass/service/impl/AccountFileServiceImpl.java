@@ -346,9 +346,9 @@ public class AccountFileServiceImpl implements AccountFileService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int moveBatch(FileBatchReq req) {
+    public void moveBatch(FileBatchReq req) {
         //1.查看被转移的文件id是否合法
-        List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(),req.getAccountId());
+        List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(), req.getAccountId());
 
         //2.查看目标文件夹id是否合法（非文件和非子文件夹）
         checkTargetPatentIdLegal(req);
@@ -357,18 +357,16 @@ public class AccountFileServiceImpl implements AccountFileService {
         accountFileDOList.forEach(this::processFileNameDuplicate);
 
         //4.更新父文件夹id
-        UpdateWrapper<AccountFileDO> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.in("id",req.getFileIds())
-                .set("parent_id", req.getTargetParentId());
+        accountFileDOList.forEach(accountFileDO -> {
+            accountFileDO.setParentId(req.getTargetParentId());
+        });
 
-        int updateCount = accountFileMapper.update(null, updateWrapper);
-
-        if(updateCount!=req.getFileIds().size()){
-            log.error("文件移动失败");
-            throw new BizException(BizCodeEnum.FILE_BATCH_UPDATE_ERROR);
+        for (AccountFileDO accountFileDO : accountFileDOList) {
+            if (accountFileMapper.updateById(accountFileDO) < 0) {
+                log.error("文件移动失败");
+                throw new BizException(BizCodeEnum.FILE_BATCH_UPDATE_ERROR);
+            }
         }
-
-        return updateCount;
     }
 
     /**
@@ -448,7 +446,7 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @param accountId
      * @return
      */
-    private List<AccountFileDO> checkFileIdLegal(List<Long> fileIds, Long accountId){
+    public List<AccountFileDO> checkFileIdLegal(List<Long> fileIds, Long accountId){
         List<AccountFileDO> accountFileDOList = accountFileMapper.selectList(
                 new QueryWrapper<AccountFileDO>()
                         .in("id", fileIds)

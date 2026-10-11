@@ -3,6 +3,7 @@ package net.xdclass.service;
 import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
+import net.xdclass.model.AccountFileDO;
 
 import java.util.List;
 
@@ -45,7 +46,7 @@ public interface AccountFileService {
      * 批量移动文件
      * @param req
      */
-    int moveBatch(FileBatchReq req);
+    void moveBatch(FileBatchReq req);
 
     /**
      * 批量文件删除
@@ -72,4 +73,12 @@ public interface AccountFileService {
      * @param storeFileObjectKey
      */
     void saveFileAndAccountFile(FileUploadReq req, String storeFileObjectKey);
+
+    /**
+     * 批量检查文件是否合法
+     * @param fileIds
+     * @param accountId
+     * @return
+     */
+    List<AccountFileDO> checkFileIdLegal(List<Long> fileIds, Long accountId);
 }

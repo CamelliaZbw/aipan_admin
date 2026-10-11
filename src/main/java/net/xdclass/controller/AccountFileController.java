@@ -74,8 +74,8 @@ public class AccountFileController {
     public JsonData moveFolder(@RequestBody  FileBatchReq req){
        Long accountId = LoginInterceptor.threadLocal.get().getId();
        req.setAccountId(accountId);
-       int result = accountFileService.moveBatch(req);
-       return JsonData.buildSuccess(result);
+       accountFileService.moveBatch(req);
+       return JsonData.buildSuccess();
     }
 
     @Operation(summary = "批量文件删除", description = "批量删除选中的文件和文件夹")
@@ -137,6 +137,7 @@ public class AccountFileController {
         return JsonData.buildSuccess("合并成功");
     }
 
+    @Operation(summary = "获取文件分片上传进度", description = "获取文件分片上传进度")
     @GetMapping("/chunk_upload_progress/{identifier}")
     public JsonData chunkUploadProgress(@PathVariable("identifier") String identifier){
         Long accountId = LoginInterceptor.threadLocal.get().getId();
