@@ -2,9 +2,17 @@ package net.xdclass.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.Getter;
+import net.xdclass.annotation.ShareCodeCheck;
+import net.xdclass.aspect.ShareCodeAspect;
 import net.xdclass.controller.req.ShareCancelReq;
+import net.xdclass.controller.req.ShareCheckReq;
 import net.xdclass.controller.req.ShareCreateReq;
 import net.xdclass.dto.ShareDTO;
+import net.xdclass.dto.ShareDetailDTO;
+import net.xdclass.dto.ShareSimpleDTO;
+import net.xdclass.enums.BizCodeEnum;
+import net.xdclass.exception.BizException;
 import net.xdclass.interceptor.LoginInterceptor;
 import net.xdclass.service.ShareService;
 import net.xdclass.util.JsonData;
@@ -27,6 +35,7 @@ public class ShareController {
         return JsonData.buildSuccess(list);
     }
 
+    @Operation(summary = "创建分享", description = "对选中的文件创建分享链接，可设置分享名称、有效期和是否需要提取码，需要登录")
     @PostMapping("create")
     public JsonData create(@RequestBody ShareCreateReq req){
         Long accountId = LoginInterceptor.threadLocal.get().getId();
@@ -35,11 +44,45 @@ public class ShareController {
         return JsonData.buildSuccess(shareDTO);
     }
 
+    @Operation(summary = "取消分享", description = "批量取消当前用户已创建的分享，需要登录")
     @PostMapping("cancel")
     public JsonData cancel(@RequestBody ShareCancelReq req){
         Long accountId = LoginInterceptor.threadLocal.get().getId();
         req.setAccountId(accountId);
         shareService.cancelShare(req);
+        return JsonData.buildSuccess("取消成功");
+    }
+
+    /**
+     * 访问分享接口
+     * 一 不要校验码 一并返回对应的token
+     * 二 要校验码 调用对应的借口校验 再返回token
+     */
+    @GetMapping("visit")
+    public JsonData visit(@RequestParam("shareId") Long shareId){
+         ShareSimpleDTO shareSimpleDTO = shareService.simpleDetail(shareId);
+         return JsonData.buildSuccess(shareSimpleDTO);
+    }
+
+    /**
+     * 校验分享吗
+     * @param req
+     * @return
+     */
+    @GetMapping("check_share_code")
+    public JsonData checkShareCode(@RequestBody ShareCheckReq req){
+        String shareToken = shareService.checkShareCode(req);
+
+        if(shareToken == null){
+            throw new BizException(BizCodeEnum.SHARE_NOT_EXIST);
+        }
+        return JsonData.buildSuccess(shareToken);
+    }
+
+    @GetMapping("detail")
+    @ShareCodeCheck
+    public JsonData detail(){
+        ShareDetailDTO shareDetailDTO = shareService.detail(ShareCodeAspect.get());
         return JsonData.buildSuccess();
     }
 }

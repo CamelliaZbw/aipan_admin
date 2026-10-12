@@ -75,7 +75,7 @@ public class AccountFileController {
        Long accountId = LoginInterceptor.threadLocal.get().getId();
        req.setAccountId(accountId);
        accountFileService.moveBatch(req);
-       return JsonData.buildSuccess();
+       return JsonData.buildSuccess("移动成功");
     }
 
     @Operation(summary = "批量文件删除", description = "批量删除选中的文件和文件夹")

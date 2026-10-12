@@ -1,12 +1,12 @@
 package net.xdclass.controller.req;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -16,8 +16,12 @@ import java.util.List;
 @NoArgsConstructor
 @Builder
 @Accessors(chain = true)
+@Schema(name = "ShareCancelReq", description = "取消分享请求")
 public class ShareCancelReq {
-    private Long accountId;
-    private List<Long> shareIds;
 
+    @Schema(description = "用户id", example = "1", hidden = true)
+    private Long accountId;
+
+    @Schema(description = "分享id列表")
+    private List<Long> shareIds;
 }

@@ -24,7 +24,7 @@ public class AccountController {
     @PostMapping("register")
     public JsonData register(@RequestBody AccountRegisterReq req) {
         accountService.register(req);
-        return JsonData.buildSuccess();
+        return JsonData.buildSuccess("注册成功");
     }
 
     @Operation(summary = "头像上传", description = "上传用户头像文件，返回头像URL")
@@ -47,11 +47,5 @@ public class AccountController {
     public JsonData detail() {
         AccountDTO accountDTO = accountService.queryDetail(LoginInterceptor.threadLocal.get().getId());
         return JsonData.buildSuccess(accountDTO);
-    }
-
-    @Operation(summary = "测试接口", description = "测试拦截器是否生效")
-    @PostMapping("test")
-    public JsonData test() {
-        return JsonData.buildSuccess("被拦截");
     }
 }
