@@ -89,4 +89,19 @@ public interface AccountFileService {
      * @param onlyDir 是否只存文件夹
      */
     void findAllAccountFileDOWithRecur(List<AccountFileDO> accountFileDOList, List<AccountFileDO> prepareAccountFileDOS, boolean onlyDir);
-    }
+
+    /**
+     * 递归处理将(子文件)文件夹放入list中
+     * @param accountFileDOList
+     * @param targetParentId
+     */
+    List<AccountFileDO> findBatchCopyFileDOWithRecur(List<AccountFileDO> accountFileDOList,Long targetParentId);
+
+    /**
+     * 判断剩余空间是否能够存放文件
+     * @param accountId
+     * @param fileSize
+     * @return
+     */
+    boolean checkAndUpdateCapacity(Long accountId, Long fileSize);
+}

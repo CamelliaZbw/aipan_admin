@@ -11,14 +11,8 @@ import net.xdclass.dto.*;
 import net.xdclass.enums.*;
 import net.xdclass.exception.BizException;
 import net.xdclass.interceptor.LoginInterceptor;
-import net.xdclass.mapper.AccountFileMapper;
-import net.xdclass.mapper.AccountMapper;
-import net.xdclass.mapper.ShareFileMapper;
-import net.xdclass.mapper.ShareMapper;
-import net.xdclass.model.AccountDO;
-import net.xdclass.model.AccountFileDO;
-import net.xdclass.model.ShareDO;
-import net.xdclass.model.ShareFileDO;
+import net.xdclass.mapper.*;
+import net.xdclass.model.*;
 import net.xdclass.service.AccountFileService;
 import net.xdclass.service.ShareService;
 import net.xdclass.util.JwtUtil;
@@ -51,6 +45,10 @@ public class ShareServiceImpl implements ShareService {
     private AccountMapper accountMapper;
     @Autowired
     private AccountFileMapper accountFileMapper;
+    @Autowired
+    private StorageMapper storageMapper;
+    @Autowired
+    private FileMapper fileMapper;
 
     /**
      * 获取我的分享列表
@@ -338,4 +336,58 @@ public class ShareServiceImpl implements ShareService {
 
         return accountFileDOS;
     }
+
+    /**
+     * 文件转存
+     *
+     * 分享链接是否状态准确
+     * 转存的文件是否是分享链接里面的文件
+     * 目标文件夹是否是当前用户的
+     * 获取转存的文件
+     * 保存需要转存的文件列表（递归子文件）
+     * 同步更新所有文件的accountId为当前用户的id
+     * 计算存储空间大小，检查是否足够
+     * 更新关联对象信息，存储文件映射关系
+     * @param req
+     */
+    @Override
+    public void transferShareFiles(ShareFileTransferReq req) {
+        //分享链接是否状态准确
+        ShareDO shareDO = checkShareStatus(req.getShareId());
+
+        //转存文件是否是分享链接中的文件
+        List<AccountFileDO> accountFileDOS = checkShareIdOnStatus(shareDO.getId(), req.getAccountFileIds());
+
+        //目标文件夹是否是当前用户的
+        AccountFileDO accountFileDO = accountFileMapper.selectOne(new QueryWrapper<AccountFileDO>()
+                .eq("account_id", req.getAccountId())
+                .eq("id", req.getParentId())
+        );
+        if(accountFileDO==null){
+            log.error("目标文件夹不是当前用户的");
+            throw new BizException(BizCodeEnum.FILE_TARGET_PARENT_ILLEGAL);
+        }
+        //获取需要转存的文件列表
+        List<AccountFileDO> prepareAccountFileDOS = getShareFileInfo(req.getShareId());
+        List<AccountFileDO> batchTransferFileList = accountFileService.findBatchCopyFileDOWithRecur(prepareAccountFileDOS, req.getParentId());
+
+        //批量修改用户id
+        batchTransferFileList.forEach(file -> {file.setAccountId(req.getAccountId());});
+
+        long sum = batchTransferFileList.stream()
+                .filter(file-> file.getIsDir().equals(FolderFlagEnum.NO.getCode()))
+                .mapToLong(AccountFileDO::getId).sum();
+
+
+        boolean isCapacityEnough = accountFileService.checkAndUpdateCapacity(req.getAccountId(), sum);
+
+        if(isCapacityEnough){
+            log.info("存储空间充足，进行文件转存");
+            accountFileMapper.insertFileBatch(batchTransferFileList);
+        }else{
+            log.error("存储空间不足");
+            throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
+        }
+    }
+
 }

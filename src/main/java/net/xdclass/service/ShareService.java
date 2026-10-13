@@ -56,4 +56,9 @@ public interface ShareService {
      */
     List<AccountFileDTO> listShareFile(ShareFileQueryReq req);
 
+    /**
+     * 文件转存
+     * @param req
+     */
+    void transferShareFiles(ShareFileTransferReq req);
 }

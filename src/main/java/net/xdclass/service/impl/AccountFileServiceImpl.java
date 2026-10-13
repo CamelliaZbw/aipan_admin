@@ -209,7 +209,8 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @param fileSize
      * @return
      */
-    private boolean checkAndUpdateCapacity(Long accountId, Long fileSize) {
+    @Override
+    public boolean checkAndUpdateCapacity(Long accountId, Long fileSize) {
         //1.判断剩余空间是否能够存放文件
         StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", accountId));
         if (storageDO.getUsedSize() + fileSize <= storageDO.getTotalSize()){
@@ -536,7 +537,8 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @param accountFileDOList
      * @param targetParentId
      */
-    private List<AccountFileDO> findBatchCopyFileDOWithRecur(
+    @Override
+    public List<AccountFileDO> findBatchCopyFileDOWithRecur(
             List<AccountFileDO> accountFileDOList,Long targetParentId
     ){
         List<AccountFileDO> accountFileDOS = new ArrayList<>();

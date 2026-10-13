@@ -92,5 +92,17 @@ public class ShareController {
         return JsonData.buildSuccess(list);
     }
 
-
+    /**
+     * 文件转存
+     * @param req
+     * @return
+     */
+    @PostMapping("transfer")
+    @ShareCodeCheck
+    public JsonData save(@RequestBody ShareFileTransferReq req){
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+        req.setShareId(ShareCodeAspect.get());
+        shareService.transferShareFiles(req);
+        return JsonData.buildSuccess();
+    }
 }

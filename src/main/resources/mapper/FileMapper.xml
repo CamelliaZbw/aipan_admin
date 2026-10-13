@@ -21,4 +21,7 @@
         id, account_id, file_name, file_suffix, file_size, object_key, identifier, del, gmt_modified, gmt_create
     </sql>
 
+    <insert id="insertFileBatch" parameterType="List">
+        insert into file
+    </insert>
 </mapper>
