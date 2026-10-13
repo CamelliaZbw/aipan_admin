@@ -81,4 +81,12 @@ public interface AccountFileService {
      * @return
      */
     List<AccountFileDO> checkFileIdLegal(List<Long> fileIds, Long accountId);
-}
+
+    /**
+     * 递归处理将子文件夹放入list中
+     * @param accountFileDOList 子文件夹存放
+     * @param prepareAccountFileDOS 要移动的文件
+     * @param onlyDir 是否只存文件夹
+     */
+    void findAllAccountFileDOWithRecur(List<AccountFileDO> accountFileDOList, List<AccountFileDO> prepareAccountFileDOS, boolean onlyDir);
+    }

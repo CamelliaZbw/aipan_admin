@@ -4,15 +4,11 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.extern.slf4j.Slf4j;
+import lombok.val;
 import net.xdclass.config.AccountConfig;
-import net.xdclass.controller.req.ShareCancelReq;
-import net.xdclass.controller.req.ShareCheckReq;
-import net.xdclass.controller.req.ShareCreateReq;
+import net.xdclass.controller.req.*;
 import net.xdclass.dto.*;
-import net.xdclass.enums.BizCodeEnum;
-import net.xdclass.enums.ShareDayTypeEnum;
-import net.xdclass.enums.ShareStatusEnum;
-import net.xdclass.enums.ShareTypeEnum;
+import net.xdclass.enums.*;
 import net.xdclass.exception.BizException;
 import net.xdclass.interceptor.LoginInterceptor;
 import net.xdclass.mapper.AccountFileMapper;
@@ -31,13 +27,11 @@ import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -289,5 +283,59 @@ public class ShareServiceImpl implements ShareService {
         List<ShareFileDO> shareFileDOS = shareFileMapper.selectList(new QueryWrapper<ShareFileDO>().eq("share_id", shareId));
         List<Long> shareFileIdList = shareFileDOS.stream().map(ShareFileDO::getAccountFileId).toList();
         return accountFileMapper.selectBatchIds(shareFileIdList);
+    }
+
+    /**
+     * 查询目标文件夹下的所有文件
+     *
+     * 检查分享链接状态
+     * 查询分享ID是否在分享的文件列表中（需要获取分享文件列表的全部文件夹和子文件夹）
+     * 分组后获取某个文件夹下面所有的子文件夹
+     * 根据父文件夹ID获取子文件夹列表
+     * @param req
+     * @return
+     */
+    @Override
+    public List<AccountFileDTO> listShareFile(ShareFileQueryReq req) {
+        //检查分享链接状态
+        ShareDO shareDO = checkShareStatus(req.getShareId());
+        Long parentId = req.getParentId();
+
+        //查询分享ID是否在分享的文件列表中
+        List<AccountFileDO> accountFileDOS = checkShareIdOnStatus(shareDO.getId(),List.of(parentId));
+        List<AccountFileDTO> accountFileDTOS = SpringBeanUtil.copyProperties(accountFileDOS, AccountFileDTO.class);
+
+        //分组后获取某个文件夹下面所有的子文件夹
+        Map<Long, List<AccountFileDTO>> fileListMap = accountFileDTOS.stream().collect(Collectors.groupingBy(AccountFileDTO::getParentId));
+
+        //根据父文件夹ID获取子文件夹列表
+        return fileListMap.get(parentId);
+
+    }
+
+    /**
+     * 查询分享ID是否在分享的文件列表中
+     * @param shareId
+     * @param fileIds
+     * @return
+     */
+    private List<AccountFileDO> checkShareIdOnStatus(Long shareId , List<Long> fileIds) {
+
+        List<AccountFileDO> shareFileInfo = getShareFileInfo(shareId);
+        List<AccountFileDO> accountFileDOS = new ArrayList<>();
+
+        accountFileService.findAllAccountFileDOWithRecur(accountFileDOS,shareFileInfo,false);
+
+        if(CollectionUtils.isEmpty(accountFileDOS)){
+            return List.of();
+        }
+
+        Set<Long> allFileIdSet = accountFileDOS.stream().map(AccountFileDO::getId).collect(Collectors.toSet());
+
+        if(!allFileIdSet.containsAll(fileIds)){
+             log.error("分享id不存在");
+        }
+
+        return accountFileDOS;
     }
 }

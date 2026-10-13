@@ -421,7 +421,8 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @param prepareAccountFileDOS 要移动的文件
      * @param onlyDir 是否只存文件夹
      */
-    private void findAllAccountFileDOWithRecur(List<AccountFileDO> accountFileDOList, List<AccountFileDO> prepareAccountFileDOS, boolean onlyDir){
+    @Override
+    public void findAllAccountFileDOWithRecur(List<AccountFileDO> accountFileDOList, List<AccountFileDO> prepareAccountFileDOS, boolean onlyDir){
         //遍历
         for(AccountFileDO accountFileDO : prepareAccountFileDOS){
             //判断元素是否是文件夹

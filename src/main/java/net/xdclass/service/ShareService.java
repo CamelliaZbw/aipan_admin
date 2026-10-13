@@ -1,8 +1,7 @@
 package net.xdclass.service;
 
-import net.xdclass.controller.req.ShareCancelReq;
-import net.xdclass.controller.req.ShareCheckReq;
-import net.xdclass.controller.req.ShareCreateReq;
+import net.xdclass.controller.req.*;
+import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.ShareDTO;
 import net.xdclass.dto.ShareDetailDTO;
 import net.xdclass.dto.ShareSimpleDTO;
@@ -49,4 +48,12 @@ public interface ShareService {
      * @return
      */
     ShareDetailDTO detail(Long shareId);
+
+    /**
+     * 获取文件夹下的所有文件
+     * @param req
+     * @return
+     */
+    List<AccountFileDTO> listShareFile(ShareFileQueryReq req);
+
 }
