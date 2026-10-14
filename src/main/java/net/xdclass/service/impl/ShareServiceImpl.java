@@ -43,12 +43,9 @@ public class ShareServiceImpl implements ShareService {
 
     @Autowired
     private AccountMapper accountMapper;
+
     @Autowired
     private AccountFileMapper accountFileMapper;
-    @Autowired
-    private StorageMapper storageMapper;
-    @Autowired
-    private FileMapper fileMapper;
 
     /**
      * 获取我的分享列表

@@ -32,4 +32,14 @@
              #{item.fileSuffix}, #{item.fileSize}, #{item.del}, #{item.delTime})
         </foreach>
     </insert>
+
+    <select id="selectRecycleFiles" resultType="net.xdclass.model.AccountFileDO">
+        select * from account_file where `account_id` = #{accountId} and `del` = 1
+        <if test="fileIdList != null">
+            and id in
+            <foreach collection="fileIdList" item="item" open="(" separator="," close=")">
+                #{item}
+            </foreach>
+        </if>
+    </select>
 </mapper>

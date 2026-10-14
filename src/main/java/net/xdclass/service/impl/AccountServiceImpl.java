@@ -48,6 +48,7 @@ public class AccountServiceImpl implements AccountService {
 
     @Autowired
     private StoreEngine storeEngine;
+
     @Autowired
     private AccountFileMapper accountFileMapper;
 

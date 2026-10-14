@@ -45,6 +45,7 @@ public class FileChunkServiceImpl implements FileChunkService {
 
     @Autowired
     private MinioConfig minioConfig;
+
     @Autowired
     private AccountFileService accountFileService;
 

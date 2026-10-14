@@ -21,10 +21,9 @@ public class Knife4jConfig {
                         .title("AI网盘系统 API")
                         .version("1.0")
                         .description("AI网盘系统")
-                        // 添加作者信息
                         .contact(new Contact()
-                                .name("zbw") // 替换为作者的名字
-                                .email("zbw2758436060@164.com") // 替换为作者的电子邮件
+                                .name("zbw")
+                                .email("zbw2758436060@164.com")
                         )
                 ) ;
     }

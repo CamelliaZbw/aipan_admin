@@ -10,9 +10,6 @@ public class ShareFileQueryReq {
     @Schema(description = "分享id", example = "1", hidden = true)
     private Long shareId;
 
-    /**
-     * 进入的目标文件夹id
-     */
     @Schema(description = "进入的目标文件夹id", example = "0")
     private Long parentId;
 }

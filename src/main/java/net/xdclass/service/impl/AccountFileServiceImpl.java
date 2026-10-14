@@ -48,9 +48,6 @@ public class AccountFileServiceImpl implements AccountFileService {
     private FileMapper fileMapper;
 
     @Resource
-    private StoreEngine storeEngine;
-
-    @Resource
     private StorageMapper storageMapper;
 
     /**
