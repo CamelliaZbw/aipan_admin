@@ -56,6 +56,7 @@ public class ShareController {
      * 一 不要校验码 一并返回对应的token
      * 二 要校验码 调用对应的借口校验 再返回token
      */
+    @Operation(summary = "访问分享", description = "根据分享id访问分享链接，返回分享基本信息；无需提取码的分享会直接返回分享token")
     @GetMapping("visit")
     public JsonData visit(@RequestParam("shareId") Long shareId){
          ShareSimpleDTO shareSimpleDTO = shareService.simpleDetail(shareId);
@@ -67,6 +68,7 @@ public class ShareController {
      * @param req
      * @return
      */
+    @Operation(summary = "校验分享提取码", description = "校验分享提取码，校验通过后返回分享token")
     @GetMapping("check_share_code")
     public JsonData checkShareCode(@RequestBody ShareCheckReq req){
         String shareToken = shareService.checkShareCode(req);
@@ -77,6 +79,7 @@ public class ShareController {
         return JsonData.buildSuccess(shareToken);
     }
 
+    @Operation(summary = "获取分享详情", description = "根据分享token获取分享的详细信息，需要携带分享token")
     @GetMapping("detail")
     @ShareCodeCheck
     public JsonData detail(){
@@ -84,6 +87,7 @@ public class ShareController {
         return JsonData.buildSuccess(shareDetailDTO);
     }
 
+    @Operation(summary = "获取分享文件夹下的文件列表", description = "查看分享中指定文件夹下的文件列表，需要携带分享token")
     @GetMapping("list_share_file")
     @ShareCodeCheck
     public JsonData listShareFile(@RequestBody ShareFileQueryReq req){
@@ -97,6 +101,7 @@ public class ShareController {
      * @param req
      * @return
      */
+    @Operation(summary = "文件转存", description = "将分享中的文件转存到当前登录用户指定的文件夹，需要携带分享token且需要登录")
     @PostMapping("transfer")
     @ShareCodeCheck
     public JsonData save(@RequestBody ShareFileTransferReq req){
