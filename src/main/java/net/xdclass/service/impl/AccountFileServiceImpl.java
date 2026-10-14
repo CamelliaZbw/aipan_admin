@@ -319,7 +319,8 @@ public class AccountFileServiceImpl implements AccountFileService {
      * 处理文件名重复
      * @param accountFileDO
      */
-    private void processFileNameDuplicate(AccountFileDO accountFileDO){
+    @Override
+    public void processFileNameDuplicate(AccountFileDO accountFileDO){
         Long count = accountFileMapper.selectCount(
                 new QueryWrapper<AccountFileDO>()
                         .eq("account_id", accountFileDO.getAccountId())

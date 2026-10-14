@@ -104,4 +104,10 @@ public interface AccountFileService {
      * @return
      */
     boolean checkAndUpdateCapacity(Long accountId, Long fileSize);
+
+    /**
+     * 处理文件重命名
+     * @param accountFileDO
+     */
+    void processFileNameDuplicate(AccountFileDO accountFileDO);
 }

@@ -99,7 +99,7 @@ public class ShareServiceImpl implements ShareService {
                         .accountId(req.getAccountId()).build();
 
         //设置过期时间
-        if(ShareDayTypeEnum.PERMANENT.equals(shareDayType)){
+        if(ShareDayTypeEnum.PERMANENT.getDayType().equals(shareDayType)){
             shareDO.setShareEndTime(
                     Date.from(LocalDate.of(9999,12,31)
                             .atStartOfDay(ZoneId.systemDefault()).toInstant())
@@ -195,7 +195,9 @@ public class ShareServiceImpl implements ShareService {
         if(accountId!=null){
             AccountDO accountDO = accountMapper.selectById(accountId);
             if(accountDO!=null){
-                return SpringBeanUtil.copyProperties(accountDO, ShareAccountDTO.class);
+                ShareAccountDTO shareAccountDTO = SpringBeanUtil.copyProperties(accountDO, ShareAccountDTO.class);
+                shareAccountDTO.setAccountId(accountId);
+                return shareAccountDTO;
             }
         }
         return null;
@@ -210,7 +212,7 @@ public class ShareServiceImpl implements ShareService {
         ShareDO shareDO = shareMapper.selectById(shareId);
         if(shareDO==null){
             log.error("分享不存在:{}",shareId);
-            throw new BizException(BizCodeEnum.SHARE_CANCEL_ILLEGAL);
+            throw new BizException(BizCodeEnum.SHARE_NOT_EXIST);
         }
         if (shareDO.getShareStatus().equals(ShareStatusEnum.EXPIRED.name())) {
             log.info("分享已过期:{}",shareId);
@@ -332,6 +334,7 @@ public class ShareServiceImpl implements ShareService {
 
         if(!allFileIdSet.containsAll(fileIds)){
              log.error("分享id不存在");
+             throw new BizException(BizCodeEnum.SHARE_NOT_EXIST);
         }
 
         return accountFileDOS;
@@ -372,11 +375,14 @@ public class ShareServiceImpl implements ShareService {
         List<AccountFileDO> batchTransferFileList = accountFileService.findBatchCopyFileDOWithRecur(prepareAccountFileDOS, req.getParentId());
 
         //批量修改用户id
-        batchTransferFileList.forEach(file -> {file.setAccountId(req.getAccountId());});
+        batchTransferFileList.forEach(file -> {
+            file.setAccountId(req.getAccountId());
+            accountFileService.processFileNameDuplicate(file);
+        });
 
         long sum = batchTransferFileList.stream()
                 .filter(file-> file.getIsDir().equals(FolderFlagEnum.NO.getCode()))
-                .mapToLong(AccountFileDO::getId).sum();
+                .mapToLong(AccountFileDO::getFileSize).sum();
 
 
         boolean isCapacityEnough = accountFileService.checkAndUpdateCapacity(req.getAccountId(), sum);

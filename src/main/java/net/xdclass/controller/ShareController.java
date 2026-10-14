@@ -81,7 +81,7 @@ public class ShareController {
     @ShareCodeCheck
     public JsonData detail(){
         ShareDetailDTO shareDetailDTO = shareService.detail(ShareCodeAspect.get());
-        return JsonData.buildSuccess();
+        return JsonData.buildSuccess(shareDetailDTO);
     }
 
     @GetMapping("list_share_file")
@@ -103,6 +103,6 @@ public class ShareController {
         req.setAccountId(LoginInterceptor.threadLocal.get().getId());
         req.setShareId(ShareCodeAspect.get());
         shareService.transferShareFiles(req);
-        return JsonData.buildSuccess();
+        return JsonData.buildSuccess("转存成功");
     }
 }
