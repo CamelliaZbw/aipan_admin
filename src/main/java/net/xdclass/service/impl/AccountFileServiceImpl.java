@@ -625,4 +625,20 @@ public class AccountFileServiceImpl implements AccountFileService {
         }
     }
 
+    /**
+     * 文件搜索
+     * @param accountId
+     * @param search
+     * @return
+     */
+    @Override
+    public List<AccountFileDTO> search(Long accountId, String search) {
+        List<AccountFileDO> accountFileDOS = accountFileMapper.selectList(new QueryWrapper<AccountFileDO>()
+                .eq("account_id", accountId)
+                .like("file_name", search)
+                .orderByDesc("gmt_create")
+                .last("limit 10")
+        );
+        return SpringBeanUtil.copyProperties(accountFileDOS, AccountFileDTO.class);
+    }
 }
