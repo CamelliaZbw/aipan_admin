@@ -1,5 +1,6 @@
 package net.xdclass.service.impl;
 
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -10,6 +11,7 @@ import net.xdclass.config.AccountConfig;
 import net.xdclass.config.MinioConfig;
 import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
+import net.xdclass.dto.FileDownlowdDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.enums.BizCodeEnum;
 import net.xdclass.enums.FileTypeEnum;
@@ -30,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -50,6 +53,8 @@ public class AccountFileServiceImpl implements AccountFileService {
     @Resource
     private StorageMapper storageMapper;
 
+    @Autowired
+    private StoreEngine storeEngine;
     /**
      * 通过父文件id和用户id查询子文件列表
      * @param parentId
@@ -640,5 +645,31 @@ public class AccountFileServiceImpl implements AccountFileService {
                 .last("limit 10")
         );
         return SpringBeanUtil.copyProperties(accountFileDOS, AccountFileDTO.class);
+    }
+
+    @Override
+    public List<FileDownlowdDTO> batchDownloadUrl(FileDownloadReq req) {
+        List<AccountFileDO> prepareAccountFileDOS = checkFileIdLegal(req.getFileIds(),req.getAccountId());
+
+        //获取要下载的文件对象 包括文件夹里的子文件
+        List<AccountFileDO> accountFileDOS = new ArrayList<>();
+
+        findAllAccountFileDOWithRecur(accountFileDOS,prepareAccountFileDOS,false);
+
+        List<Long> fileIds = accountFileDOS.stream()
+                .filter(file->file.getIsDir().equals(FolderFlagEnum.NO.getCode()))
+                .map(AccountFileDO::getFileId)
+                .toList();
+        List<FileDO> fileDOS = fileMapper.selectBatchIds(fileIds);
+
+        //获取对应的downloadUrl
+        List<FileDownlowdDTO> fileDownloadDTOS = new ArrayList<>();
+
+        fileDOS.forEach(fileDO -> {
+            String downloadUrl = storeEngine.getDownloadUrl(minioConfig.getBucketName(), fileDO.getObjectKey(), minioConfig.getPreSignUrlExpireTime(), TimeUnit.MILLISECONDS);
+            FileDownlowdDTO fileDownlowdDTO = new FileDownlowdDTO(fileDO.getFileName(), downloadUrl );
+            fileDownloadDTOS.add(fileDownlowdDTO);
+        });
+        return fileDownloadDTOS ;
     }
 }

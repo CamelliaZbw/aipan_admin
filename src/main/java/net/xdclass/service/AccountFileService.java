@@ -2,6 +2,7 @@ package net.xdclass.service;
 
 import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
+import net.xdclass.dto.FileDownlowdDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.model.AccountFileDO;
 
@@ -118,4 +119,11 @@ public interface AccountFileService {
      * @return
      */
     List<AccountFileDTO> search(Long accountId, String search);
+
+    /**
+     * 批量文件下载
+     * @param req
+     * @return
+     */
+    List<FileDownlowdDTO> batchDownloadUrl(FileDownloadReq req);
 }

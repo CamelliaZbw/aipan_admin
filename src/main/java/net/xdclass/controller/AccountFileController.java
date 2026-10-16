@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import net.xdclass.controller.req.*;
 import net.xdclass.dto.AccountFileDTO;
 import net.xdclass.dto.FileChunkDTO;
+import net.xdclass.dto.FileDownlowdDTO;
 import net.xdclass.dto.FolderTreeNodeDTO;
 import net.xdclass.interceptor.LoginInterceptor;
 import net.xdclass.service.AccountFileService;
@@ -150,5 +151,13 @@ public class AccountFileController {
         Long accountId = LoginInterceptor.threadLocal.get().getId();
         List<AccountFileDTO> accountFileDTOList = accountFileService.search(accountId,search);
         return JsonData.buildSuccess(accountFileDTOList);
+    }
+
+    @GetMapping("batch_download_url")
+    public JsonData batchDownloadUrl(@RequestBody FileDownloadReq req) {
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        req.setAccountId(accountId);
+        List<FileDownlowdDTO> fileDownlowdDTOS = accountFileService.batchDownloadUrl(req);
+        return JsonData.buildSuccess(fileDownlowdDTOS);
     }
 }

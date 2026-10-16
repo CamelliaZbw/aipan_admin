@@ -39,7 +39,7 @@ public interface AccountFileMapper extends BaseMapper<AccountFileDO> {
      * 彻底删除文件
      * @param recycleFileIds
      */
-    void deleteRecycle(List<Long> recycleFileIds);
+    void deleteRecycle(@Param("recycleFileIds") List<Long> recycleFileIds);
 
     /**
      * 处理重复的文件名 被删除的
@@ -52,5 +52,5 @@ public interface AccountFileMapper extends BaseMapper<AccountFileDO> {
      * 恢复已删除的文件
      * @param accountFileDOList
      */
-    void restoreRecycleFile(List<AccountFileDO> accountFileDOList);
+    void restoreRecycleFile(@Param("accountFileDOList") List<AccountFileDO> accountFileDOList);
 }
