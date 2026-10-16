@@ -109,5 +109,5 @@ public interface AccountFileService {
      * 处理文件重命名
      * @param accountFileDO
      */
-    void processFileNameDuplicate(AccountFileDO accountFileDO);
+    Long processFileNameDuplicate(AccountFileDO accountFileDO);
 }

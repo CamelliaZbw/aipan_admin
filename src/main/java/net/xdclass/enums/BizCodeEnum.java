@@ -27,7 +27,8 @@ public enum BizCodeEnum {
     SHARE_CANCELED( 260406, "分享已取消"),
     SHARE_EXPIRED( 260407, "分享已过期"),
     SHARE_FILE_ILLEGAL( 260408, "分享的文件不合规"),
-    FILE_BATCH_UPDATE_ERROR(270401, "文件批量操作失败");
+    FILE_BATCH_UPDATE_ERROR(270401, "文件批量操作失败"),
+    FILE_RECYCLE_ILLEGAL(280401,"回收站操作错误");
 
     @Getter
     private String message;

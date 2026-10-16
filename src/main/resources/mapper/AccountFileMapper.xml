@@ -42,4 +42,29 @@
             </foreach>
         </if>
     </select>
+
+    <select id="selectRecycleChildFiles" resultType="net.xdclass.model.AccountFileDO">
+        select * from account_file
+                 where `account_id` = #{accountId}
+                   and `parent_id` = #{parentId}
+                   and `del` = 1
+    </select>
+
+    <delete id="deleteRecycle" parameterType="java.util.List">
+        delete from account_file where `del` = 1 and id in
+            <foreach collection="recycleFileIds" item="item" open="(" separator="," close=")">
+                #{item}
+            </foreach>
+    </delete>
+
+    <update id="updateRecycleFile" >
+        update account_file set `file_name` = #{fileName} where `id` = #{id} and `del` = 1
+    </update>
+
+    <update id="restoreRecycleFile" parameterType="java.util.List">
+        update account_file set `del` = 0 where `id` in
+        <foreach collection="accountFileDOList" item="item" open="(" separator="," close=")">
+            #{item.id}
+        </foreach>
+    </update>
 </mapper>

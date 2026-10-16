@@ -317,7 +317,7 @@ public class AccountFileServiceImpl implements AccountFileService {
      * @param accountFileDO
      */
     @Override
-    public void processFileNameDuplicate(AccountFileDO accountFileDO){
+    public Long processFileNameDuplicate(AccountFileDO accountFileDO){
         Long count = accountFileMapper.selectCount(
                 new QueryWrapper<AccountFileDO>()
                         .eq("account_id", accountFileDO.getAccountId())
@@ -334,6 +334,8 @@ public class AccountFileServiceImpl implements AccountFileService {
                 accountFileDO.setFileName(split[0]+"_"+System.currentTimeMillis()+"."+split[1]);
             }
         }
+
+        return count;
     }
 
     /**
