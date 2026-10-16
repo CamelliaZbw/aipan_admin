@@ -63,11 +63,6 @@ public class ShareController {
          return JsonData.buildSuccess(shareSimpleDTO);
     }
 
-    /**
-     * 校验分享吗
-     * @param req
-     * @return
-     */
     @Operation(summary = "校验分享提取码", description = "校验分享提取码，校验通过后返回分享token")
     @GetMapping("check_share_code")
     public JsonData checkShareCode(@RequestBody ShareCheckReq req){
@@ -96,11 +91,6 @@ public class ShareController {
         return JsonData.buildSuccess(list);
     }
 
-    /**
-     * 文件转存
-     * @param req
-     * @return
-     */
     @Operation(summary = "文件转存", description = "将分享中的文件转存到当前登录用户指定的文件夹，需要携带分享token且需要登录")
     @PostMapping("transfer")
     @ShareCodeCheck
