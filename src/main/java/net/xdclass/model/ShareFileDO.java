@@ -40,6 +40,10 @@ public class ShareFileDO implements Serializable {
     @TableField("account_file_id")
     private Long accountFileId;
 
+    @Schema(description = "父用户文件的ID")
+    @TableField("parent_account_file_id")
+    private Long parentAccountFileId;
+
     @Schema(description = "创建者id")
     @TableField("account_id")
     private Long accountId;

@@ -1,10 +1,8 @@
 package net.xdclass.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.extern.slf4j.Slf4j;
-import lombok.val;
 import net.xdclass.config.AccountConfig;
 import net.xdclass.controller.req.*;
 import net.xdclass.dto.*;
@@ -27,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @Slf4j
@@ -76,7 +75,7 @@ public class ShareServiceImpl implements ShareService {
     public ShareDTO createShare(ShareCreateReq req) {
         //1.检查分享文件的权限
         List<Long> fileIds = req.getFileIds();
-        accountFileService.checkFileIdLegal(fileIds, req.getAccountId());
+        List<AccountFileDO> accountFileDOS = accountFileService.checkFileIdLegal(fileIds, req.getAccountId());
 
         //2.生成分享链接和持久化数据库
         Integer shareDayType = req.getShareDayType();
@@ -102,7 +101,7 @@ public class ShareServiceImpl implements ShareService {
                             .atStartOfDay(ZoneId.systemDefault()).toInstant())
             );
         }else{
-            shareDO.setShareEndTime(new Date(System.currentTimeMillis()+shareDays*24*60*60*1000));
+            shareDO.setShareEndTime(new Date(System.currentTimeMillis() + shareDays * 24L*60*60*1000));
         }
         //设置提取码
         if(shareDO.getShareType().equals(ShareTypeEnum.NEED_CODE.name())){
@@ -113,13 +112,18 @@ public class ShareServiceImpl implements ShareService {
         }
         shareMapper.insert(shareDO);
 
+        List<AccountFileDO> shareAccountFileDOS = new ArrayList<>();
+        accountFileService.findAllAccountFileDOWithRecur(shareAccountFileDOS,accountFileDOS,false);
+        List<Long> shareIds = shareAccountFileDOS.stream().map(AccountFileDO::getId).toList();
         //3.生成分享详情和持久化数据库
         List<ShareFileDO> shareFileDOS = new ArrayList<>();
-        fileIds.forEach(fileId -> {
+        shareIds.forEach(fileId -> {
+            AccountFileDO accountFileDO = accountFileMapper.selectById(fileId);
             ShareFileDO shareFileDO = ShareFileDO.builder()
                     .shareId(shareId)
                     .id(IdUtil.getSnowflakeNextId())
                     .accountId(req.getAccountId())
+                    .parentAccountFileId(accountFileDO.getParentId())
                     .accountFileId(fileId)
                     .build();
             shareFileDOS.add(shareFileDO);
@@ -136,6 +140,7 @@ public class ShareServiceImpl implements ShareService {
      * @param req
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void cancelShare(ShareCancelReq req) {
         List<ShareDO> shareDOS = shareMapper.selectList(new QueryWrapper<ShareDO>()
                 .eq("account_id", req.getAccountId())
@@ -240,6 +245,12 @@ public class ShareServiceImpl implements ShareService {
         ShareDO shareDO = checkShareStatus(req.getShareId());
 
         String shareCode = shareDO.getShareCode();
+
+        if(shareCode==null){
+            log.error("未填写分享码");
+            throw new BizException(BizCodeEnum.SHARE_CODE_ILLEGAL);
+        }
+
         if(shareCode.equals(req.getShareCode())){
             String shareToken = JwtUtil.geneShareJWT(shareDO.getId());
             return shareToken;
@@ -259,14 +270,30 @@ public class ShareServiceImpl implements ShareService {
         ShareDetailDTO shareDetailDTO = SpringBeanUtil.copyProperties(shareDO, ShareDetailDTO.class);
 
         //查询分享文件信息
-        List<AccountFileDO> accountFileDOS =  getShareFileInfo(shareId);
-        List<AccountFileDTO> accountFileDTOS = SpringBeanUtil.copyProperties(accountFileDOS, AccountFileDTO.class);
+        List<ShareFileDO> shareFiles = shareFileMapper.selectList(
+                new QueryWrapper<ShareFileDO>().eq("share_id", shareId)
+        );
 
-        shareDetailDTO.setFileDTOList(accountFileDTOS);
+        Set<Long> sharedIds = shareFiles.stream()
+                .map(ShareFileDO::getAccountFileId)
+                .collect(Collectors.toSet());
+
+        List<AccountFileDTO> fileList = SpringBeanUtil.copyProperties(
+                accountFileMapper.selectBatchIds(
+                        shareFiles.stream()
+                                .filter(file -> !sharedIds.contains(file.getParentAccountFileId()))
+                                .map(ShareFileDO::getAccountFileId)
+                                .toList()
+                ),
+                AccountFileDTO.class
+        );
+
+        shareDetailDTO.setFileDTOList(fileList);
 
         //查询分享者
         ShareAccountDTO shareAccountDTO = getShareAccount(shareDO.getAccountId());
         shareDetailDTO.setShareAccountDTO(shareAccountDTO);
+
 
         return shareDetailDTO;
     }
@@ -299,14 +326,17 @@ public class ShareServiceImpl implements ShareService {
         Long parentId = req.getParentId();
 
         //查询分享ID是否在分享的文件列表中
-        List<AccountFileDO> accountFileDOS = checkShareIdOnStatus(shareDO.getId(),List.of(parentId));
-        List<AccountFileDTO> accountFileDTOS = SpringBeanUtil.copyProperties(accountFileDOS, AccountFileDTO.class);
+        checkShareIdOnStatus(shareDO.getId(),List.of(parentId));
 
-        //分组后获取某个文件夹下面所有的子文件夹
-        Map<Long, List<AccountFileDTO>> fileListMap = accountFileDTOS.stream().collect(Collectors.groupingBy(AccountFileDTO::getParentId));
+        List<ShareFileDO> shareFileDOS = shareFileMapper.selectList(new QueryWrapper<ShareFileDO>()
+                .eq("share_id", shareDO.getId())
+                .eq("parent_account_file_id", parentId)
+        );
 
-        //根据父文件夹ID获取子文件夹列表
-        return fileListMap.get(parentId);
+        List<Long> fileIds = shareFileDOS.stream().map(ShareFileDO::getAccountFileId).toList();
+        List<AccountFileDO> accountFileDOS = accountFileMapper.selectBatchIds(fileIds);
+
+        return SpringBeanUtil.copyProperties(accountFileDOS, AccountFileDTO.class);
 
     }
 
@@ -319,22 +349,15 @@ public class ShareServiceImpl implements ShareService {
     private List<AccountFileDO> checkShareIdOnStatus(Long shareId , List<Long> fileIds) {
 
         List<AccountFileDO> shareFileInfo = getShareFileInfo(shareId);
-        List<AccountFileDO> accountFileDOS = new ArrayList<>();
 
-        accountFileService.findAllAccountFileDOWithRecur(accountFileDOS,shareFileInfo,false);
-
-        if(CollectionUtils.isEmpty(accountFileDOS)){
-            return List.of();
-        }
-
-        Set<Long> allFileIdSet = accountFileDOS.stream().map(AccountFileDO::getId).collect(Collectors.toSet());
+        Set<Long> allFileIdSet = shareFileInfo.stream().map(AccountFileDO::getId).collect(Collectors.toSet());
 
         if(!allFileIdSet.containsAll(fileIds)){
              log.error("分享id不存在");
              throw new BizException(BizCodeEnum.SHARE_NOT_EXIST);
         }
 
-        return accountFileDOS;
+        return shareFileInfo;
     }
 
     /**
@@ -351,16 +374,19 @@ public class ShareServiceImpl implements ShareService {
      * @param req
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void transferShareFiles(ShareFileTransferReq req) {
+        Long shareId = req.getShareId();
         //分享链接是否状态准确
-        ShareDO shareDO = checkShareStatus(req.getShareId());
+        ShareDO shareDO = checkShareStatus(shareId);
 
         //转存文件是否是分享链接中的文件
-        List<AccountFileDO> accountFileDOS = checkShareIdOnStatus(shareDO.getId(), req.getAccountFileIds());
+        checkShareIdOnStatus(shareDO.getId(), req.getAccountFileIds());
 
         //目标文件夹是否是当前用户的
         AccountFileDO accountFileDO = accountFileMapper.selectOne(new QueryWrapper<AccountFileDO>()
                 .eq("account_id", req.getAccountId())
+                .eq("is_dir",FolderFlagEnum.YES.getCode())
                 .eq("id", req.getParentId())
         );
         if(accountFileDO==null){
@@ -368,8 +394,9 @@ public class ShareServiceImpl implements ShareService {
             throw new BizException(BizCodeEnum.FILE_TARGET_PARENT_ILLEGAL);
         }
         //获取需要转存的文件列表
-        List<AccountFileDO> prepareAccountFileDOS = getShareFileInfo(req.getShareId());
-        List<AccountFileDO> batchTransferFileList = accountFileService.findBatchCopyFileDOWithRecur(prepareAccountFileDOS, req.getParentId());
+        List<AccountFileDO> accountFileDOS = accountFileMapper.selectBatchIds(req.getAccountFileIds());
+        //将对应的文件和他的文件夹重新设置id 存放在他的account_file表中
+        List<AccountFileDO> batchTransferFileList = BatchCopyFileDOWithRecur(accountFileDOS, req.getParentId(),shareId);
 
         //批量修改用户id
         batchTransferFileList.forEach(file -> {
@@ -393,4 +420,47 @@ public class ShareServiceImpl implements ShareService {
         }
     }
 
+    /**
+     * 将对应的文件和他的文件夹重新设置id 存放在他的account_file表中
+     * @param prepareAccountFileDOS
+     * @param parentId
+     * @return
+     */
+    private List<AccountFileDO> BatchCopyFileDOWithRecur(List<AccountFileDO> prepareAccountFileDOS, Long parentId, Long shareId) {
+        List<AccountFileDO> accountFileDOS = new ArrayList<>();
+        prepareAccountFileDOS.forEach(accountFileDO -> {doCopyChildRecord(accountFileDOS, accountFileDO, parentId,shareId);});
+        return accountFileDOS;
+    }
+
+    private void doCopyChildRecord(List<AccountFileDO> accountFileDOS, AccountFileDO accountFileDO, Long targetParentId, Long shareId) {
+        Long oldId = accountFileDO.getId();
+
+        accountFileDO.setParentId(targetParentId);
+        accountFileDO.setId(IdUtil.getSnowflakeNextId());
+        accountFileDO.setGmtCreate(null);
+        accountFileDO.setGmtModified(null);
+
+        accountFileDOS.add(accountFileDO);
+
+        if (Objects.equals(accountFileDO.getIsDir(), FolderFlagEnum.YES.getCode())){
+            List<AccountFileDO> childFileList =  findChildShareAccountFile(oldId, accountFileDO.getAccountId(),shareId);
+            if (CollectionUtils.isEmpty(childFileList)){
+                return;
+            }else{
+                childFileList.forEach(childFile -> doCopyChildRecord(accountFileDOS, childFile, accountFileDO.getId(),shareId));
+            }
+        }
+
+    }
+
+    private List<AccountFileDO> findChildShareAccountFile(Long oldId, Long accountId, Long shareId) {
+        List<ShareFileDO> shareFileDOS = shareFileMapper.selectList(new QueryWrapper<ShareFileDO>()
+                .eq("parent_account_file_id", oldId)
+                .eq("share_id", shareId)
+                .eq("account_id", accountId)
+        );
+        List<Long> fileIds = shareFileDOS.stream().map(ShareFileDO::getAccountFileId).toList();
+        return accountFileMapper.selectBatchIds(fileIds);
+
+    }
 }

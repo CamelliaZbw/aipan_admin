@@ -7,6 +7,7 @@
         <id column="id" property="id" />
         <result column="share_id" property="shareId" />
         <result column="account_file_id" property="accountFileId" />
+        <result column="parent_account_file_id" property="parentAccountFileId" />
         <result column="account_id" property="accountId" />
         <result column="gmt_create" property="gmtCreate" />
         <result column="gmt_modified" property="gmtModified" />
@@ -14,15 +15,15 @@
 
     <!-- 通用查询结果列 -->
     <sql id="Base_Column_List">
-        id, share_id, account_file_id, account_id, gmt_create, gmt_modified
+        id, share_id, account_file_id,parent_account_file_id,account_id, gmt_create, gmt_modified
     </sql>
 
     <insert id="insertBatch" parameterType="java.util.List">
         insert into share_file
-            (id,share_id,account_file_id,account_id)
+            (id,share_id,account_file_id,parent_account_file_id,account_id)
         values
        <foreach collection="list" item="item" index="index" separator=",">
-            (#{item.id},#{item.shareId},#{item.accountFileId},#{item.accountId})
+            (#{item.id},#{item.shareId},#{item.accountFileId},#{item.parentAccountFileId},#{item.accountId})
        </foreach>
     </insert>
 
