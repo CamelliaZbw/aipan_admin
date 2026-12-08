@@ -17,41 +17,14 @@ import reactor.netty.resources.ConnectionProvider;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Web客户端配置类，用于配置HTTP客户端相关参数
- *
- * <p>通过@ConfigurationProperties绑定配置文件中的stream前缀配置项</p>
- *
- * @Description Web客户端全局配置（基础URL、流式聊天路径、超时配置、连接池配置）
- * @Author 二当家小D
- * @Remark 有问题直接联系我，源码-笔记-技术交流群,官网 https://xdclass.net
- * @Version 1.0
- **/
 @Data
 @Configuration
 @ConfigurationProperties(prefix = "stream")
 public class WebClientConfig {
 
-    /**
-     * 服务基础地址（配置项：stream.base-url）
-     * <p>示例：http://api.example.com</p>
-     */
     private String baseUrl;
-
-    /**
-     * 流式聊天接口路径（配置项：stream.chat-stream-path）
-     * <p>示例：/api/v1/chat/stream</p>
-     */
     private String chatStreamPath;
-
-    /**
-     * 超时配置组（配置项：stream.timeout.*）
-     */
     private Timeout timeout = new Timeout();
-
-    /**
-     * 连接池配置组（配置项：stream.pool.*）
-     */
     private Pool pool = new Pool();
 
     /**
@@ -60,24 +33,9 @@ public class WebClientConfig {
      */
     @Data
     public static class Timeout {
-        /**
-         * 连接超时时间（配置项：stream.timeout.connect）
-         */
         private Duration connect;
-
-        /**
-         * 响应等待超时时间（配置项：stream.timeout.response）
-         */
         private Duration response;
-
-        /**
-         * 读取超时时间（配置项：stream.timeout.read）
-         */
         private Duration read;
-
-        /**
-         * 写入超时时间（配置项：stream.timeout.write）
-         */
         private Duration write;
     }
 
@@ -134,14 +92,14 @@ public class WebClientConfig {
                         .addHandlerLast(new WriteTimeoutHandler(timeout.getWrite().getSeconds(), TimeUnit.SECONDS))
                 );
 
-
-        return WebClient.builder()
+        WebClient webClient = WebClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.TEXT_EVENT_STREAM_VALUE)
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .build();
 
+        return webClient;
     }
 
 

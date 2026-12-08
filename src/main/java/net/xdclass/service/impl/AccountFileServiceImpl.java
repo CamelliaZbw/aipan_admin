@@ -69,6 +69,9 @@ public class AccountFileServiceImpl implements AccountFileService {
         queryWrapper.orderByDesc("is_dir").orderByDesc("gmt_create");
 
         List<AccountFileDO> accountFileDOList = accountFileMapper.selectList(queryWrapper);
+        if(CollectionUtils.isEmpty(accountFileDOList)){
+            throw new BizException(BizCodeEnum.FILE_TARGET_PARENT_ILLEGAL);
+        }
         List<AccountFileDTO> accountFileDTOList = SpringBeanUtil.copyProperties(accountFileDOList, AccountFileDTO.class);
         return accountFileDTOList;
     }
